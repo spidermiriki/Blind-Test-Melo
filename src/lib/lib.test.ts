@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest'
+import { editDistance, isAnswerCorrect, normalize } from './answers'
+import { MAX_POINTS, MIN_POINTS, pointsFor } from './scoring'
+import { extractYouTubeId, formatTime } from './youtube'
+
+describe('réponses', () => {
+  it('ignore accents, majuscules, ponctuation et article de tête', () => {
+    expect(normalize("  L'Attaque des Titans !! ")).toBe('attaque des titans')
+    expect(normalize('The Lion King')).toBe('lion king')
+    expect(normalize('Tom & Jerry')).toBe('tom et jerry')
+  })
+
+  it('accepte les variantes et les petites fautes de frappe', () => {
+    const accepted = ["L'Attaque des Titans", 'Shingeki no Kyojin', 'SNK']
+    expect(isAnswerCorrect('attaque des titans', accepted)).toBe(true)
+    expect(isAnswerCorrect('shingeki no kyojn', accepted)).toBe(true)
+    expect(isAnswerCorrect('snk', accepted)).toBe(true)
+  })
+
+  it('refuse les réponses fausses ou vides', () => {
+    expect(isAnswerCorrect('naruto', ['One Piece'])).toBe(false)
+    expect(isAnswerCorrect('   ', ['One Piece'])).toBe(false)
+    expect(isAnswerCorrect('snl', ['SNK'])).toBe(false) // pas de faute tolérée sur une réponse courte
+  })
+
+  it('calcule la distance entre deux mots', () => {
+    expect(editDistance('chat', 'chats')).toBe(1)
+    expect(editDistance('', 'abc')).toBe(3)
+  })
+})
+
+describe('points', () => {
+  it('va de 1000 à 300 selon la rapidité', () => {
+    expect(pointsFor(0, 20000)).toBe(MAX_POINTS)
+    expect(pointsFor(10000, 20000)).toBe(650)
+    expect(pointsFor(20000, 20000)).toBe(MIN_POINTS)
+    expect(pointsFor(99999, 20000)).toBe(MIN_POINTS)
+  })
+})
+
+describe('YouTube', () => {
+  it('reconnaît les différents formats de lien', () => {
+    const id = 'dQw4w9WgXcQ'
+    expect(extractYouTubeId(`https://www.youtube.com/watch?v=${id}`)).toBe(id)
+    expect(extractYouTubeId(`https://youtube.com/watch?list=x&v=${id}&t=42`)).toBe(id)
+    expect(extractYouTubeId(`https://youtu.be/${id}?t=10`)).toBe(id)
+    expect(extractYouTubeId(`https://www.youtube.com/shorts/${id}`)).toBe(id)
+    expect(extractYouTubeId(id)).toBe(id)
+    expect(extractYouTubeId('https://example.com')).toBeNull()
+  })
+
+  it('formate un temps en minutes:secondes', () => {
+    expect(formatTime(83.5)).toBe('1:23')
+    expect(formatTime(5)).toBe('0:05')
+  })
+})

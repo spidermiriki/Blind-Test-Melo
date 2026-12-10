@@ -1,0 +1,269 @@
+:root {
+  --hall: #0b0708;
+  --hall-2: #160d0f;
+  --velvet: #9e1230;
+  --velvet-dark: #5c0817;
+  --velvet-light: #d02445;
+  --gold: #e8c15a;
+  --gold-dim: #a8873a;
+  --cream: #f6ead2;
+  --muted: #b9a88f;
+  --panel: rgba(22, 13, 15, 0.86);
+  --line: rgba(232, 193, 90, 0.22);
+  --danger: #ff6b7d;
+  --ok: #7fd99a;
+  --radius: 16px;
+  --display: "Limelight", Georgia, serif;
+  --body: "DM Sans", system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root { height: 100%; }
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(232, 193, 90, 0.12), transparent 60%),
+    radial-gradient(ellipse at 50% 120%, var(--hall-2), var(--hall) 70%);
+  background-color: var(--hall);
+  color: var(--cream);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--gold); }
+
+button, input { font: inherit; }
+
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+/* --- Rideau -------------------------------------------------------------- */
+
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  display: flex;
+}
+
+.curtain-panel {
+  flex: 1;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.35), transparent 18%, transparent 80%, rgba(0, 0, 0, 0.55)),
+    repeating-linear-gradient(90deg,
+      var(--velvet-dark) 0px, var(--velvet) 22px, var(--velvet-light) 34px, var(--velvet) 46px, var(--velvet-dark) 68px);
+  box-shadow: inset 0 -40px 60px rgba(0, 0, 0, 0.5);
+  transition: transform 1.6s cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.curtain-panel.left { box-shadow: inset -30px 0 40px rgba(0, 0, 0, 0.45); }
+.curtain-panel.right { box-shadow: inset 30px 0 40px rgba(0, 0, 0, 0.45); }
+
+.curtain.open .left { transform: translateX(-100%); }
+.curtain.open .right { transform: translateX(100%); }
+
+/* Lambrequin : la bande de velours plissée en haut de la scène */
+.valance {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 51;
+  height: 34px;
+  background: linear-gradient(var(--velvet-dark), var(--velvet) 80%);
+  box-shadow: inset 0 -3px 0 var(--gold-dim);
+  pointer-events: none;
+}
+
+/* Festons de velours qui pendent sous le lambrequin */
+.valance::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 20px;
+  background: radial-gradient(circle at 50% 0, var(--velvet) 0 19px, var(--gold-dim) 19px 21px, transparent 22px) 0 0 / 44px 22px repeat-x;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.5));
+}
+
+/* --- Enseigne lumineuse ---------------------------------------------------- */
+
+.marquee {
+  position: relative;
+  display: inline-block;
+  padding: 26px 40px 22px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #2a1416, #170b0d);
+  border: 3px solid var(--gold-dim);
+  box-shadow: 0 0 40px rgba(232, 193, 90, 0.18), inset 0 0 30px rgba(0, 0, 0, 0.6);
+}
+
+/* Ampoules tout autour de l'enseigne, qui s'allument en vague */
+.marquee::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: 14px;
+  padding: 6px;
+  background: repeating-linear-gradient(90deg, var(--gold) 0 6px, transparent 6px 22px);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+  filter: drop-shadow(0 0 4px var(--gold));
+  animation: bulbs 1.2s steps(2) infinite;
+  opacity: 0.9;
+}
+
+@keyframes bulbs {
+  0% { background-position: 0 0; }
+  100% { background-position: 16px 0; }
+}
+
+.marquee-title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(2.2rem, 8vw, 4.8rem);
+  line-height: 1;
+  color: var(--cream);
+  letter-spacing: 1px;
+  text-shadow: 0 0 18px rgba(232, 193, 90, 0.55), 0 0 2px var(--gold);
+}
+
+.marquee-sub {
+  margin: 10px 0 0;
+  font-family: var(--display);
+  font-size: clamp(1rem, 3.4vw, 1.4rem);
+  color: var(--gold);
+  letter-spacing: 4px;
+  text-transform: uppercase;
+}
+
+/* --- Mise en page ------------------------------------------------------------ */
+
+.stage {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  padding: 90px 16px 48px;
+  text-align: center;
+}
+
+.panel {
+  width: 100%;
+  max-width: 440px;
+  padding: 24px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+}
+
+.panel h2 {
+  margin: 0 0 6px;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.6rem;
+  color: var(--gold);
+}
+
+.panel p { margin: 0; }
+
+.muted { color: var(--muted); }
+
+.stack { display: flex; flex-direction: column; gap: 14px; }
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+}
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* --- Champs et boutons -------------------------------------------------------- */
+
+.input {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--cream);
+}
+.input::placeholder { color: rgba(185, 168, 143, 0.6); }
+.input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(232, 193, 90, 0.2); }
+
+.input-code {
+  text-align: center;
+  font-family: var(--display);
+  font-size: 2rem;
+  letter-spacing: 12px;
+  text-transform: uppercase;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 22px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+}
+.btn:hover:not(:disabled) { transform: translateY(-1px); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.btn-gold {
+  background: linear-gradient(180deg, #f2d37a, var(--gold) 50%, #c99b33);
+  color: #2a1606;
+  box-shadow: 0 8px 24px rgba(232, 193, 90, 0.3);
+}
+
+.btn-velvet {
+  background: linear-gradient(180deg, var(--velvet-light), var(--velvet));
+  color: var(--cream);
+  box-shadow: 0 8px 24px rgba(158, 18, 48, 0.35);
+}
+
+.btn-ghost { background: transparent; border-color: var(--line); color: var(--cream); }
+.btn-ghost:hover { border-color: var(--gold); color: var(--gold); }
+
+.btn-block { width: 100%; }
+
+.icon { width: 1.2em; height: 1.2em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.footer-link { font-size: 0.85rem; color: var(--muted); text-decoration: none; }
+.footer-link:hover { color: var(--gold); }
+
+.notice {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 107, 125, 0.12);
+  border: 1px solid rgba(255, 107, 125, 0.4);
+  color: var(--danger);
+  font-size: 0.92rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .curtain-panel { transition: none; }
+  .marquee::before { animation: none; }
+}
