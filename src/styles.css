@@ -15,6 +15,12 @@
   --radius: 16px;
   --display: "Limelight", Georgia, serif;
   --body: "DM Sans", system-ui, sans-serif;
+
+  /* Matières réutilisées partout : laiton terni, bois verni, velours */
+  --brass: linear-gradient(135deg, #f3d88c 0%, #9b7129 22%, #e5bf5c 45%, #6f4f18 68%, #d4ae55 85%, #8a6421 100%);
+  --tarnish: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='900'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035 0.6' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.12 0 0 0 0 0.07 0 0 0 0 0.02 0 0 0 1.4 -0.55'/%3E%3C/filter%3E%3Crect width='900' height='900' filter='url(%23n)'/%3E%3C/svg%3E");
+  --wood-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='500' height='500'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.32' numOctaves='4' seed='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.16 0 0 0 0 0.05 0 0 0 0 0.04 0 0 0 0.85 -0.3'/%3E%3C/filter%3E%3Crect width='500' height='500' filter='url(%23w)'/%3E%3C/svg%3E");
+  --velvet-pile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='v'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2 0.25' numOctaves='2' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 0.6 0 0 0 0 0.65 0 0 0 0.5 -0.18'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23v)'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
 
@@ -94,48 +100,179 @@ button, input { font: inherit; }
 
 /* --- Enseigne lumineuse ---------------------------------------------------- */
 
+/* Cadre en laiton doré, terni et rayé par les années */
 .marquee {
   position: relative;
   display: inline-block;
-  padding: 26px 40px 22px;
-  border-radius: 20px;
-  background: linear-gradient(180deg, #2a1416, #170b0d);
-  border: 3px solid var(--gold-dim);
-  box-shadow: 0 0 40px rgba(232, 193, 90, 0.18), inset 0 0 30px rgba(0, 0, 0, 0.6);
+  max-width: 100%;
+  padding: 22px;
+  border-radius: 18px;
+  --glow: 1; /* lumière moyenne des ampoules, mise à jour en direct (Marquee.tsx) */
+  background: var(--tarnish), var(--brass);
+  box-shadow:
+    0 0 calc(20px + 40px * var(--glow)) rgba(232, 193, 90, calc(0.2 * var(--glow))),
+    0 18px 40px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 240, 200, 0.6),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.5);
+  /* Le laiton paraît plus sombre quand les ampoules faiblissent */
+  filter: brightness(calc(0.62 + 0.38 * var(--glow)));
 }
 
-/* Ampoules tout autour de l'enseigne, qui s'allument en vague */
-.marquee::before {
-  content: "";
+/* Lumière que l'enseigne projette sur la scène, sous elle */
+.marquee-spill {
   position: absolute;
-  inset: 8px;
-  border-radius: 14px;
-  padding: 6px;
-  background: repeating-linear-gradient(90deg, var(--gold) 0 6px, transparent 6px 22px);
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-          mask-composite: exclude;
-  filter: drop-shadow(0 0 4px var(--gold));
-  animation: bulbs 1.2s steps(2) infinite;
-  opacity: 0.9;
+  left: -20%;
+  right: -20%;
+  top: 70%;
+  height: 260px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 50% 45% at 50% 20%, rgba(255, 190, 100, 0.22), transparent 70%);
+  opacity: var(--glow);
 }
 
-@keyframes bulbs {
-  0% { background-position: 0 0; }
-  100% { background-position: 16px 0; }
+/* Panneau rétroéclairé : lumière inégale, crasse et fines rayures */
+.marquee-panel {
+  --scratches: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='200'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9 0.006' numOctaves='2' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 0.95 0 0 0 0 0.85 0 0 0 7 -6.2'/%3E%3C/filter%3E%3Crect width='400' height='200' filter='url(%23s)'/%3E%3C/svg%3E");
+  position: relative;
+  padding: 22px 34px 18px;
+  border-radius: 8px;
+  background:
+    var(--scratches),
+    radial-gradient(circle at 12% 78%, rgba(70, 45, 20, 0.55), transparent 18%),
+    radial-gradient(circle at 88% 20%, rgba(70, 45, 20, 0.4), transparent 14%),
+    radial-gradient(ellipse at 30% 35%, rgba(255, 205, 130, calc(0.15 * var(--glow))), transparent 55%),
+    radial-gradient(ellipse at 78% 65%, rgba(255, 205, 130, calc(0.07 * var(--glow))), transparent 50%),
+    linear-gradient(180deg, #2a1517, #140a0b);
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.6), inset 0 0 40px rgba(0, 0, 0, 0.75);
 }
 
 .marquee-title {
   margin: 0;
   font-family: var(--display);
   font-weight: 400;
-  font-size: clamp(2.2rem, 8vw, 4.8rem);
+  font-size: clamp(2.1rem, 8vw, 4.8rem);
   line-height: 1;
   color: var(--cream);
   letter-spacing: 1px;
-  text-shadow: 0 0 18px rgba(232, 193, 90, 0.55), 0 0 2px var(--gold);
+  /* Les lettres rétroéclairées suivent la tension de l'enseigne */
+  opacity: calc(0.55 + 0.45 * min(var(--glow), 1));
+  text-shadow: 0 0 18px rgba(255, 196, 110, calc(0.65 * var(--glow))), 0 0 3px rgba(255, 220, 150, 0.9);
+}
+
+/* La lettre fatiguée qui s'éteint par moments */
+.letter-flicker { animation: letter-flicker 9s infinite; }
+
+@keyframes letter-flicker {
+  0%, 78%, 81%, 84%, 100% { color: var(--cream); text-shadow: 0 0 18px rgba(255, 196, 110, 0.6), 0 0 3px rgba(255, 220, 150, 0.9); }
+  79%, 80%, 82.5%, 83% { color: #5a4a3c; text-shadow: none; }
+  90% { color: #d9c9ad; text-shadow: 0 0 6px rgba(255, 196, 110, 0.3); }
+}
+
+/* --- Ampoules ------------------------------------------------------------------ */
+
+.bulbs { position: absolute; inset: 0; pointer-events: none; }
+
+/* Chaque ampoule reçoit sa luminosité --b en direct (0 éteinte, ~1 normale).
+   ::before est le halo qui éclaire le laiton autour, ::after le verre par-dessus. */
+.bulb {
+  --b: 1;
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+}
+
+.bulb::before {
+  content: "";
+  position: absolute;
+  left: -20px;
+  top: -20px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 196, 100, 0.5), rgba(255, 170, 70, 0.14) 45%, transparent 70%);
+  opacity: min(var(--b), 1.2);
+  mix-blend-mode: screen;
+}
+
+.bulb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid #3a2810;
+  /* Verre éteint en dessous, verre allumé par-dessus, d'autant plus opaque que --b est fort */
+  background:
+    radial-gradient(circle at 40% 36%, rgba(255, 252, 232, var(--b)) 0 14%, rgba(255, 210, 110, var(--b)) 34%, rgba(255, 150, 30, calc(var(--b) * 0.95)) 70%, rgba(150, 70, 8, calc(var(--b) * 0.9)) 100%),
+    radial-gradient(circle at 38% 34%, #8f877b 0 14%, #6b5a3c 40%, #3a2a14 100%);
+  box-shadow:
+    0 0 calc(2px + 6px * var(--b)) calc(2px * var(--b)) rgba(255, 180, 70, calc(0.85 * min(var(--b), 1))),
+    0 0 calc(18px * var(--b)) calc(5px * var(--b)) rgba(255, 150, 40, calc(0.35 * min(var(--b), 1)));
+}
+
+/* Grillée : verre gris, filament cassé et noirci, aucune lumière */
+.bulb-dead::before { display: none; }
+.bulb-dead::after {
+  background:
+    linear-gradient(-20deg, transparent 46%, #15110d 46% 56%, transparent 56%) center / 5px 5px no-repeat,
+    radial-gradient(circle at 38% 34%, #b5aea3 0 12%, #5a5249 40%, #2a241f 100%);
+  box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.8);
+}
+
+
+/* --- Ambiance de salle ---------------------------------------------------------- */
+
+.ambience { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+
+/* Faisceau du projecteur, du fond de la salle vers l'écran */
+.beam {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(from 168deg at 50% 108%, transparent 0deg, rgba(255, 236, 190, 0.07) 10deg, rgba(255, 236, 190, 0.1) 12deg, rgba(255, 236, 190, 0.07) 14deg, transparent 24deg);
+  mix-blend-mode: screen;
+}
+
+.dust {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 240, 210, 0.9);
+  box-shadow: 0 0 4px rgba(255, 240, 210, 0.8);
+  opacity: 0;
+  animation: dust-float linear infinite;
+}
+
+@keyframes dust-float {
+  0%   { transform: translate(0, 0); opacity: 0; }
+  20%  { opacity: 0.55; }
+  50%  { transform: translate(18px, -40px); opacity: 0.25; }
+  80%  { opacity: 0.6; }
+  100% { transform: translate(-10px, -90px); opacity: 0; }
+}
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+/* Grain de pellicule qui bouge à 12 images par seconde */
+.grain {
+  position: absolute;
+  inset: -50%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23g)'/%3E%3C/svg%3E");
+  opacity: 0.09;
+  mix-blend-mode: overlay;
+  animation: grain 0.5s steps(6) infinite;
+}
+
+@keyframes grain {
+  0%   { transform: translate(0, 0); }
+  20%  { transform: translate(-5%, 3%); }
+  40%  { transform: translate(4%, -6%); }
+  60%  { transform: translate(-7%, -2%); }
+  80%  { transform: translate(6%, 5%); }
+  100% { transform: translate(-2%, -4%); }
 }
 
 .marquee-sub {
@@ -156,18 +293,44 @@ button, input { font: inherit; }
   align-items: center;
   justify-content: center;
   gap: 40px;
-  padding: 90px 16px 48px;
+  padding: 135px 16px 48px; /* laisse la place au lambrequin et à sa frange */
   text-align: center;
 }
 
+/* Encadré : panneau d'acajou verni dans un cadre en laiton riveté, façon guichet d'époque */
 .panel {
   width: 100%;
   max-width: 440px;
-  padding: 24px;
-  border-radius: var(--radius);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  padding: 26px 24px 24px;
+  border: 7px solid transparent;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 200, 130, 0.12), transparent 60%) padding-box,
+    var(--wood-grain) padding-box,
+    linear-gradient(170deg, #2c120e, #1a0a08 55%, #110605) padding-box,
+    var(--tarnish) border-box,
+    var(--brass) border-box;
+  box-shadow:
+    0 24px 50px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.7),
+    inset 0 2px 0 rgba(255, 220, 170, 0.08),
+    inset 0 0 40px rgba(0, 0, 0, 0.55);
+}
+
+/* Rivets de laiton aux quatre coins du cadre */
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 14px;
+  pointer-events: none;
+  --rivet: radial-gradient(circle, #fff1c4 0 1px, #c99b3c 2px, #5e4013 4px, transparent 4.5px);
+  background:
+    var(--rivet) 3px 3px / 10px 10px no-repeat,
+    var(--rivet) calc(100% - 3px) 3px / 10px 10px no-repeat,
+    var(--rivet) 3px calc(100% - 3px) / 10px 10px no-repeat,
+    var(--rivet) calc(100% - 3px) calc(100% - 3px) / 10px 10px no-repeat;
 }
 
 .panel h2 {
@@ -176,6 +339,7 @@ button, input { font: inherit; }
   font-weight: 400;
   font-size: 1.6rem;
   color: var(--gold);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8), 0 0 14px rgba(232, 193, 90, 0.25);
 }
 
 .panel p { margin: 0; }
@@ -193,59 +357,128 @@ button, input { font: inherit; }
   text-transform: uppercase;
   letter-spacing: 3px;
 }
-.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+/* Filets de laiton, avec un petit losange de chaque côté du « ou » */
+.divider::before, .divider::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  background:
+    linear-gradient(45deg, var(--gold) 50%, transparent 50%) right center / 6px 6px no-repeat,
+    linear-gradient(90deg, transparent, var(--gold-dim) 30%, #f0d48a 70%, var(--gold-dim));
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+.divider::after {
+  background:
+    linear-gradient(45deg, var(--gold) 50%, transparent 50%) left center / 6px 6px no-repeat,
+    linear-gradient(90deg, var(--gold-dim), #f0d48a 30%, var(--gold-dim) 70%, transparent);
+}
 
 /* --- Champs et boutons -------------------------------------------------------- */
 
+/* Champ : fente sombre gravée dans une bague de laiton */
 .input {
   width: 100%;
   padding: 14px 16px;
+  border: 3px solid transparent;
   border-radius: 12px;
-  border: 1px solid var(--line);
-  background: rgba(0, 0, 0, 0.35);
+  background:
+    linear-gradient(180deg, #0a0506, #160b0c) padding-box,
+    var(--tarnish) border-box,
+    var(--brass) border-box;
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.9), inset 0 -1px 0 rgba(255, 220, 160, 0.06), 0 1px 0 rgba(255, 230, 180, 0.12);
   color: var(--cream);
 }
-.input::placeholder { color: rgba(185, 168, 143, 0.6); }
-.input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(232, 193, 90, 0.2); }
+.input::placeholder { color: rgba(185, 168, 143, 0.35); }
+.input:focus {
+  outline: none;
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.9), 0 0 0 3px rgba(232, 193, 90, 0.25), 0 0 18px rgba(232, 193, 90, 0.25);
+}
 
+/* Les lettres du code s'allument comme celles de l'enseigne */
 .input-code {
   text-align: center;
   font-family: var(--display);
   font-size: 2rem;
   letter-spacing: 12px;
   text-transform: uppercase;
+  color: #fff3d6;
+  text-shadow: 0 0 12px rgba(255, 196, 110, 0.7), 0 0 2px rgba(255, 220, 150, 0.9);
 }
+.input-code::placeholder { color: rgba(185, 168, 143, 0.22); text-shadow: none; }
 
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   padding: 14px 22px;
-  border-radius: 999px;
+  border-radius: 12px;
   border: 1px solid transparent;
   font-weight: 700;
+  letter-spacing: 0.3px;
   text-decoration: none;
   cursor: pointer;
-  transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+  overflow: hidden;
+  transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
 }
 .btn:hover:not(:disabled) { transform: translateY(-1px); }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { cursor: not-allowed; filter: saturate(0.35) brightness(0.6); }
 
+/* Plaque de laiton gravée, avec un reflet qui passe au survol */
 .btn-gold {
-  background: linear-gradient(180deg, #f2d37a, var(--gold) 50%, #c99b33);
-  color: #2a1606;
-  box-shadow: 0 8px 24px rgba(232, 193, 90, 0.3);
+  background: var(--tarnish), linear-gradient(180deg, #f6dd94 0%, #d6ab4c 45%, #b98a32 55%, #e2bd63 100%);
+  border-color: #5e4013;
+  color: #3a2208;
+  text-shadow: 0 1px 0 rgba(255, 238, 190, 0.7), 0 -1px 0 rgba(60, 35, 5, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 220, 0.9),
+    inset 0 -2px 0 rgba(90, 60, 15, 0.6),
+    0 2px 0 #5e4013,
+    0 10px 24px rgba(232, 193, 90, 0.22);
 }
+.btn-gold::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 240, 0.55), transparent);
+  transform: skewX(-20deg);
+  transition: left 0.6s;
+}
+.btn-gold:hover::after { left: 120%; }
+.btn-gold:active:not(:disabled) { box-shadow: inset 0 2px 6px rgba(90, 60, 15, 0.6), 0 0 0 #5e4013; }
 
+/* Velours des fauteuils, avec une couture dorée */
 .btn-velvet {
-  background: linear-gradient(180deg, var(--velvet-light), var(--velvet));
+  background:
+    var(--velvet-pile),
+    radial-gradient(ellipse at 50% 20%, rgba(255, 120, 140, 0.35), transparent 70%),
+    linear-gradient(180deg, #b3163a, #7c0c24 60%, #5c0817);
+  border-color: #3a050f;
   color: var(--cream);
-  box-shadow: 0 8px 24px rgba(158, 18, 48, 0.35);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  box-shadow: inset 0 1px 0 rgba(255, 160, 170, 0.35), 0 2px 0 #3a050f, 0 10px 24px rgba(158, 18, 48, 0.3);
+}
+.btn-velvet::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 8px;
+  border: 1px dashed rgba(232, 193, 90, 0.55);
+  pointer-events: none;
 }
 
-.btn-ghost { background: transparent; border-color: var(--line); color: var(--cream); }
-.btn-ghost:hover { border-color: var(--gold); color: var(--gold); }
+/* Bouton discret : simple filet de laiton */
+.btn-ghost {
+  border: 2px solid transparent;
+  background: linear-gradient(#1a0d0e, #1a0d0e) padding-box, var(--brass) border-box;
+  color: var(--cream);
+}
+.btn-ghost:hover { color: var(--gold); box-shadow: 0 0 16px rgba(232, 193, 90, 0.2); }
 
 .btn-block { width: 100%; }
 
@@ -263,7 +496,22 @@ button, input { font: inherit; }
   font-size: 0.92rem;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .curtain-panel { transition: none; }
-  .marquee::before { animation: none; }
+.curtain-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 50;
+  pointer-events: none;
 }
+
+/* Sur téléphone, les pans ouverts du rideau occupent les bords de l'écran */
+@media (max-width: 699px) {
+  .stage { padding-left: 30px; padding-right: 30px; }
+  .marquee { padding: 18px; }
+  .marquee-panel { padding: 16px 18px 14px; }
+}
+
+/* Le contenu passe au-dessus de l'ambiance, sous le rideau */
+.marquee, .panel, .footer-link { position: relative; z-index: 45; }
+

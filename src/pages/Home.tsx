@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Curtain } from '../components/Curtain'
+import { CinemaCurtain } from '../components/CinemaCurtain'
+import { FilmGrain } from '../components/FilmGrain'
 import { Icon } from '../components/Icon'
 import { Marquee } from '../components/Marquee'
 
@@ -24,7 +25,8 @@ export function Home() {
 
   return (
     <main className="stage">
-      <Curtain open={curtainOpen} />
+      <FilmGrain />
+      <CinemaCurtain open={curtainOpen} />
 
       <Marquee title="Blind Test Melo" subtitle="Ce soir à l'affiche" />
 
