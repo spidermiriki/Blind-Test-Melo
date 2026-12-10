@@ -8,12 +8,23 @@ import { supabase } from '../../lib/supabase'
 
 type Access = 'unconfigured' | 'loading' | 'signed-out' | 'not-admin' | 'admin'
 
+/** Traduit les erreurs de connexion les plus courantes de Supabase. */
+function authMessage(description: string): string {
+  if (/invalid login credentials/i.test(description)) return 'Email ou mot de passe incorrect.'
+  if (/email not confirmed/i.test(description)) {
+    return 'Ce compte n’est pas confirmé. Dans Supabase, recrée-le en cochant « Auto Confirm User ».'
+  }
+  if (/rate limit|too many/i.test(description)) return 'Trop de tentatives. Patiente un peu avant de réessayer.'
+  return description || 'La connexion a échoué.'
+}
+
 /** Mise en page de l'espace admin, qui n'affiche son contenu qu'aux admins connectés. */
 export function AdminShell({ children }: { children: ReactNode }) {
   const [access, setAccess] = useState<Access>(supabase ? 'loading' : 'unconfigured')
   const [email, setEmail] = useState('')
   const [userEmail, setUserEmail] = useState('')
-  const [sent, setSent] = useState(false)
+  const [password, setPassword] = useState('')
+  const [signingIn, setSigningIn] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -41,12 +52,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
   async function signIn(event: FormEvent) {
     event.preventDefault()
     setError('')
-    const { error } = await supabase!.auth.signInWithOtp({
-      email: email.trim(),
-      options: { emailRedirectTo: window.location.href },
-    })
-    if (error) setError(error.message)
-    else setSent(true)
+    setSigningIn(true)
+    const { error } = await supabase!.auth.signInWithPassword({ email: email.trim(), password })
+    setSigningIn(false)
+    if (error) setError(authMessage(error.message))
   }
 
   async function signOut() {
@@ -79,15 +88,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
       {access === 'signed-out' && (
         <form className="panel stack" onSubmit={signIn}>
           <h2>Espace admin</h2>
-          {sent ? (
-            <p>Un lien de connexion vient d’être envoyé à <strong>{email}</strong>. Ouvre-le depuis cet appareil.</p>
-          ) : (
-            <>
-              <p className="muted">Reçois un lien de connexion par email, sans mot de passe.</p>
-              <input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ton.email@exemple.com" autoComplete="email" />
-              <button className="btn btn-gold btn-block" type="submit"><Icon name="mail" /> Recevoir le lien</button>
-            </>
-          )}
+          <input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" aria-label="Email" autoComplete="email" />
+          <input className="input" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Mot de passe" aria-label="Mot de passe" autoComplete="current-password" />
+          <button className="btn btn-gold btn-block" type="submit" disabled={signingIn}>
+            <Icon name="join" /> {signingIn ? 'Connexion…' : 'Se connecter'}
+          </button>
           {error && <p className="notice">{error}</p>}
         </form>
       )}
