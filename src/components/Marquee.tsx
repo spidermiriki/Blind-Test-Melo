@@ -1,15 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { bulbBrightness, glowFor, powerLevel, type BulbState, type BulbTiming } from './bulbLight'
 
 const BULB_SPACING = 24 // px entre deux ampoules
 const FRAME_INSET = 11  // les ampoules suivent le milieu du cadre doré
+const FRAME_MS = 1000 / 30 // la lumière est recalculée 30 fois par seconde
 
-/** Comment se comporte une ampoule : la plupart marchent, certaines ont vécu. */
-type BulbState = 'on' | 'dim' | 'dead' | 'buzz' | 'dropout' | 'sag'
-
-interface Bulb {
-  x: number
-  y: number
-  state: BulbState
+interface Bulb extends BulbTiming {
   style: CSSProperties
 }
 
@@ -48,8 +44,8 @@ function layoutBulbs(width: number, height: number): Bulb[] {
     [Math.floor(count * 0.86)]: 'sag',
   }
 
-  return Array.from({ length: count }, (_, i) => {
-    let d = (i + 0.5) * (perimeter / count)
+  return Array.from({ length: count }, (_, index) => {
+    let d = (index + 0.5) * (perimeter / count)
     let x: number
     let y: number
     if (d < w) { x = d; y = 0 }
@@ -57,18 +53,17 @@ function layoutBulbs(width: number, height: number): Bulb[] {
     else if ((d -= h) < w) { x = w - d; y = h }
     else { d -= w; x = 0; y = h - d }
 
-    const state = forced[i] ?? pickState(random())
-    const style: CSSProperties = {
-      left: x + FRAME_INSET,
-      top: y + FRAME_INSET,
-      // Chaque ampoule défaillante a son propre rythme, pour que rien ne paraisse mécanique.
-      animationDelay: state === 'on' ? `${-(i % 3) * 0.6}s` : `${-random() * 8}s`,
-      animationDuration: state === 'buzz' ? `${2.5 + random() * 2}s`
-        : state === 'dropout' ? `${6 + random() * 4}s`
-        : state === 'sag' ? `${4 + random() * 3}s`
-        : undefined,
+    const state = forced[index] ?? pickState(random())
+    const period = state === 'buzz' ? 2.5 + random() * 2
+      : state === 'dropout' ? 6 + random() * 4
+      : 4 + random() * 3
+    return {
+      index,
+      state,
+      period,
+      offset: random() * period,
+      style: { left: x + FRAME_INSET, top: y + FRAME_INSET },
     }
-    return { x, y, state, style }
   })
 }
 
@@ -80,6 +75,7 @@ export function Marquee({ title, subtitle, flickerLetter = title.length - 3 }: {
   flickerLetter?: number
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const bulbRefs = useRef<(HTMLSpanElement | null)[]>([])
   const [size, setSize] = useState({ width: 0, height: 0 })
 
   useEffect(() => {
@@ -94,8 +90,38 @@ export function Marquee({ title, subtitle, flickerLetter = title.length - 3 }: {
 
   const bulbs = useMemo(() => layoutBulbs(size.width, size.height), [size.width, size.height])
 
+  // La lumière de chaque ampoule, et celle qu'elles projettent ensemble sur l'enseigne et la scène.
+  useEffect(() => {
+    const root = ref.current!
+    const lit = bulbs.filter((b) => b.state !== 'dead').length || 1
+    const averageAt = (t: number) => bulbs.reduce((sum, bulb) => sum + bulbBrightness(bulb, t), 0) / lit
+    // Luminosité habituelle de l'enseigne, mesurée sur une minute : la lueur ne baisse que pendant les pannes.
+    let baseline = 0
+    for (let s = 0; s < 240; s++) baseline += averageAt(s * 0.25) / 240
+    baseline = baseline || 1
+    let frame = 0
+    let last = 0
+    const render = (now: number) => {
+      frame = requestAnimationFrame(render)
+      if (now - last < FRAME_MS) return
+      last = now
+      const t = now / 1000
+      const power = powerLevel(t)
+      let total = 0
+      bulbs.forEach((bulb, i) => {
+        const b = bulbBrightness(bulb, t) * power
+        total += b
+        bulbRefs.current[i]?.style.setProperty('--b', b.toFixed(3))
+      })
+      root.style.setProperty('--glow', glowFor(total / lit / baseline).toFixed(3))
+    }
+    frame = requestAnimationFrame(render)
+    return () => cancelAnimationFrame(frame)
+  }, [bulbs])
+
   return (
     <div className="marquee" ref={ref}>
+      <div className="marquee-spill" aria-hidden="true" />
       <div className="marquee-panel">
         <h1 className="marquee-title" aria-label={title}>
           {[...title].map((char, i) => (
@@ -108,7 +134,12 @@ export function Marquee({ title, subtitle, flickerLetter = title.length - 3 }: {
       </div>
       <div className="bulbs" aria-hidden="true">
         {bulbs.map((bulb, i) => (
-          <span key={i} className={`bulb bulb-${bulb.state}`} style={bulb.style} />
+          <span
+            key={i}
+            ref={(el) => { bulbRefs.current[i] = el }}
+            className={`bulb${bulb.state === 'dead' ? ' bulb-dead' : ''}`}
+            style={bulb.style}
+          />
         ))}
       </div>
     </div>

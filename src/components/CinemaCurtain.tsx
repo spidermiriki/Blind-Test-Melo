@@ -57,8 +57,8 @@ export function CinemaCurtain({ open }: { open: boolean }) {
       open: uniform('u_open'), motion: uniform('u_motion'),
     }
 
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    gl.uniform1f(u.motion, reduceMotion ? 0 : 1)
+    // Le rideau ondule toujours, même si le système demande moins d'animations : c'est l'ambiance voulue.
+    gl.uniform1f(u.motion, 1)
 
     const resize = () => {
       const scale = Math.min(window.devicePixelRatio || 1, 2) * RENDER_SCALE
@@ -79,7 +79,7 @@ export function CinemaCurtain({ open }: { open: boolean }) {
       const step = (now - last) / OPEN_DURATION_MS
       last = now
       const target = openRef.current ? 1 : 0
-      progress = reduceMotion ? target : progress + Math.sign(target - progress) * Math.min(step, Math.abs(target - progress))
+      progress += Math.sign(target - progress) * Math.min(step, Math.abs(target - progress))
       gl.uniform1f(u.open, easeInOut(progress))
       gl.uniform1f(u.time, now / 1000)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
