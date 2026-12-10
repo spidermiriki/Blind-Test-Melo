@@ -21,7 +21,7 @@ npm run dev
 
 ## Base de données
 
-1. Dans le tableau de bord Supabase, **SQL Editor** : exécuter `supabase/migrations/0001_init.sql`.
+1. Dans le tableau de bord Supabase, **SQL Editor** : exécuter les fichiers de `supabase/migrations/` dans l'ordre (`0001_init.sql`, puis `0002_grants.sql`).
 2. **Authentication → URL Configuration** : ajouter `http://localhost:5173/**` (et plus tard l'adresse du site en ligne) dans **Redirect URLs**, pour que le lien de connexion envoyé par email ramène sur le site.
 3. Se connecter une première fois à l'espace admin du site (`/admin`).
 4. Se déclarer admin (une seule fois), dans le SQL Editor :
