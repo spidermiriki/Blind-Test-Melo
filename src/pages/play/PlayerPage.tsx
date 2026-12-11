@@ -55,6 +55,8 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
   const [choice, setChoice] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const [lastTry, setLastTry] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
   const roundIndex = snapshot?.question?.index ?? snapshot?.reveal?.index ?? 0
 
   useEffect(() => {
@@ -77,7 +79,13 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
         if (!payload.snapshot.players.some((p) => p.id === id)) hello()
       })
       .on('broadcast', { event: 'feedback' }, ({ payload }: { payload: HostEvents['feedback'] }) => {
-        if (payload.playerId === id) setFeedback(payload)
+        if (payload.playerId !== id) return
+        setFeedback(payload)
+        if (!payload.correct) {
+          // Raté : le champ se vide aussitôt pour retenter sans perdre de temps à effacer.
+          setText('')
+          inputRef.current?.focus()
+        }
       })
       .on('presence', { event: 'sync' }, () => setHostOnline(presentKeys(channel).has(HOST_KEY)))
       .subscribe((status) => {
@@ -123,7 +131,9 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
     event.preventDefault()
     if (!text.trim() || feedback?.correct) return
     setFeedback(null)
+    setLastTry(text.trim())
     answer(text.trim())
+    inputRef.current?.focus() // le clavier reste ouvert sur téléphone
   }
 
   const me = snapshot?.players.find((p) => p.id === id)
@@ -207,15 +217,22 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
               ) : (
                 <form className="stack" onSubmit={submitText}>
                   <input
+                    ref={inputRef}
                     className={`input${feedback && !feedback.correct ? ' input-wrong' : ''}`}
                     value={text}
-                    onChange={(e) => { setText(e.target.value); setFeedback(null) }}
+                    onChange={(e) => setText(e.target.value)}
                     placeholder="Titre de l’œuvre"
                     aria-label="Ta réponse"
                     autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    enterKeyHint="send"
                     autoFocus
                   />
-                  {feedback && !feedback.correct && <p className="verdict verdict-ko">Raté, réessaie !</p>}
+                  {feedback && !feedback.correct && (
+                    <p className="verdict verdict-ko">« {lastTry} » : raté, réessaie !</p>
+                  )}
                   <button className="btn btn-gold btn-block" type="submit" disabled={!text.trim()}>Valider</button>
                 </form>
               )}

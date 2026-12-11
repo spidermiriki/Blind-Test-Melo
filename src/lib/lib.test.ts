@@ -23,9 +23,28 @@ describe('réponses', () => {
     expect(isAnswerCorrect('snl', ['SNK'])).toBe(false) // pas de faute tolérée sur une réponse courte
   })
 
-  it('calcule la distance entre deux mots', () => {
+  it('calcule la distance entre deux mots, inversion de lettres comprise', () => {
     expect(editDistance('chat', 'chats')).toBe(1)
     expect(editDistance('', 'abc')).toBe(3)
+    expect(editDistance('naurto', 'naruto')).toBe(1)
+  })
+
+  it('tolère les fautes de frappe courantes en réponse libre', () => {
+    expect(isAnswerCorrect('naurto', ['Naruto'])).toBe(true)            // lettres inversées
+    expect(isAnswerCorrect('narut', ['Naruto'])).toBe(true)             // lettre oubliée
+    expect(isAnswerCorrect('blackclover', ['Black Clover'])).toBe(true) // espaces
+    expect(isAnswerCorrect('blak clovr', ['Black Clover'])).toBe(true)  // 2 fautes sur 11 lettres
+    expect(isAnswerCorrect('one pice', ['One Piece'])).toBe(true)
+    expect(isAnswerCorrect('nanatsu no taizi', ['Nanatsu no Taizai'])).toBe(true)
+    expect(isAnswerCorrect('jojo partie 4 chaze', ['Jojo partie 4 chase'])).toBe(true)
+    expect(isAnswerCorrect('POKEMON', ['Pokémon'])).toBe(true)
+  })
+
+  it('ne confond pas deux titres proches', () => {
+    expect(isAnswerCorrect('boruto', ['Naruto'])).toBe(false)
+    expect(isAnswerCorrect('bleach', ['Black Clover'])).toBe(false)
+    expect(isAnswerCorrect('one punch man', ['One Piece'])).toBe(false)
+    expect(isAnswerCorrect('frozen', ['Toy Story'])).toBe(false)
   })
 })
 
