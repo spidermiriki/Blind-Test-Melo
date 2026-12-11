@@ -21,7 +21,7 @@ npm run dev
 
 ## Base de données
 
-1. Dans le tableau de bord Supabase, **SQL Editor** : exécuter les fichiers de `supabase/migrations/` dans l'ordre (`0001_init.sql`, puis `0002_grants.sql`).
+1. Dans le tableau de bord Supabase, **SQL Editor** : exécuter les fichiers de `supabase/migrations/` dans l'ordre de leur numéro (`0001_…`, `0002_…`, `0003_…`…).
 2. **Authentication → Users → Add user → Create new user** : créer son compte avec email et mot de passe, en cochant **Auto Confirm User** (aucun email n'est envoyé).
 3. Se déclarer admin (une seule fois), dans le SQL Editor :
 

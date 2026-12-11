@@ -25,6 +25,13 @@ export const FALLBACK_TITLES: Record<Category, string[]> = {
     'Pulp Fiction', 'Le Parrain', 'Matrix', 'Inception', 'Gladiator', 'Forrest Gump', 'Les Bronzés',
     'Le Dîner de cons', 'Intouchables', 'La Cité de la peur', 'Bienvenue chez les Ch’tis', 'Interstellar',
   ],
+  // Pour une réplique, on devine le film : les mauvaises propositions sont des films cultes pour leurs répliques.
+  replique: [
+    'Les Visiteurs', 'OSS 117', 'Astérix et Obélix : Mission Cléopâtre', 'La Cité de la peur', 'Le Dîner de cons',
+    'Les Tontons flingueurs', 'Les Bronzés font du ski', 'Kaamelott : Premier Volet', 'Taxi', 'Le Père Noël est une ordure',
+    'Star Wars : L’Empire contre-attaque', 'Terminator', 'Le Parrain', 'Scarface', 'Titanic', 'Le Seigneur des anneaux',
+    'Pulp Fiction', 'Fight Club',
+  ],
   serie: [
     'Friends', 'Game of Thrones', 'Breaking Bad', 'Stranger Things', 'The Office', 'Kaamelott',
     'Les Simpson', 'La Casa de Papel', 'Prison Break', 'Lost', 'Dr House', 'How I Met Your Mother',

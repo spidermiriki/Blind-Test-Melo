@@ -28,6 +28,13 @@ describe('QCM', () => {
     expect(options).toContain('Naruto') // d'abord les réponses de la même catégorie
   })
 
+  it('pour une réplique, propose d’autres titres de films', () => {
+    const quote = clip('Les Visiteurs', 'replique', ['Les visiteurs 1'])
+    const options = pickOptions(quote, [quote])
+    expect(options).toHaveLength(OPTION_COUNT)
+    expect(options.filter((o) => normalize(o) === 'visiteurs')).toHaveLength(1)
+  })
+
   it('ne propose jamais une variante de la bonne réponse comme mauvaise réponse', () => {
     const snk = clip('L’Attaque des Titans', 'anime', ['Shingeki no Kyojin'])
     const pool = [snk, clip('Shingeki no Kyojin'), clip('l’attaque des titans')]
