@@ -3,12 +3,12 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { CinemaCurtain } from '../../components/CinemaCurtain'
 import { FilmGrain } from '../../components/FilmGrain'
 import { FinalBadge, GameHighlights, streakText } from '../../components/GameHighlights'
-import { TeamColumns, TeamScores } from '../../components/Teams'
+import { TeamColumns, TeamScores, teamName } from '../../components/Teams'
 import { Icon } from '../../components/Icon'
 import { QrCode } from '../../components/QrCode'
 import { useYouTubePlayer } from '../../components/useYouTubePlayer'
 import { beep, projector, unlockAudio } from '../../lib/sounds'
-import { ranking, TEAM_NAMES } from '../../lib/game'
+import { ranking } from '../../lib/game'
 import { markPlayed, recentlyPlayed } from '../../lib/history'
 import { COUNTDOWN_SECONDS, HostGame, type Media } from '../../lib/hostGame'
 import { HOST_KEY, openRoomChannel, presentKeys, send, type PlayerEvents } from '../../lib/realtime'
@@ -111,6 +111,9 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
       })
       .on('broadcast', { event: 'team' }, ({ payload }: { payload: PlayerEvents['team'] }) => {
         game.setTeam(payload.id, Number(payload.team))
+      })
+      .on('broadcast', { event: 'teamName' }, ({ payload }: { payload: PlayerEvents['teamName'] }) => {
+        game.renameTeam(payload.id, String(payload.name))
       })
       .on('presence', { event: 'sync' }, () => {
         const keys = presentKeys(channel)
@@ -223,9 +226,9 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
             <div className="panel lobby-players stack">
               <h2>Dans la salle <span className="count">{online.length}</span></h2>
               {online.length === 0 && <p className="muted">En attente des premiers spectateurs…</p>}
-              {game?.teamCount ? (
+              {game && snapshot?.teams ? (
                 <>
-                  <TeamColumns players={players} teamCount={game.teamCount} />
+                  <TeamColumns players={players} teams={snapshot.teams} />
                   {snapshot?.teamsOpen && online.length > 1 && (
                     <button className="btn btn-ghost btn-block" onClick={() => game.shuffleTeams()}>Mélanger les équipes au hasard</button>
                   )}
@@ -319,7 +322,7 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
                   {players.map((p) => (
                     <li key={p.id}>
                       <span>{p.name}</span>
-                      <span className={`team-tag team-${p.team}`}>{p.team != null ? TEAM_NAMES[p.team] : ''}</span>
+                      <span className={`team-tag team-${p.team}`}>{teamName(snapshot.teams, p.team)}</span>
                       <strong>{p.score}</strong>
                     </li>
                   ))}

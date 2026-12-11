@@ -4,8 +4,8 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { FilmGrain } from '../../components/FilmGrain'
 import { FinalBadge, GameHighlights, streakText } from '../../components/GameHighlights'
 import { Icon } from '../../components/Icon'
-import { TeamScores, ordinal } from '../../components/Teams'
-import { ranking, TEAM_NAMES, type Snapshot } from '../../lib/game'
+import { TeamScores, ordinal, teamName } from '../../components/Teams'
+import { ranking, type Snapshot } from '../../lib/game'
 import type { Feedback } from '../../lib/hostGame'
 import { HOST_KEY, openRoomChannel, presentKeys, send, type HostEvents } from '../../lib/realtime'
 import { cleanName, MAX_NAME_LENGTH, playerIdentity, rememberName } from '../../lib/room'
@@ -59,6 +59,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [lastTry, setLastTry] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
+  const [teamDraft, setTeamDraft] = useState('') // nouveau nom d'équipe en cours de saisie
   const roundIndex = snapshot?.question?.index ?? snapshot?.reveal?.index ?? 0
 
   useEffect(() => {
@@ -126,6 +127,15 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
   function chooseTeam(team: number) {
     const channel = channelRef.current
     if (channel) send(channel, 'team', { id, team })
+    setTeamDraft('')
+  }
+
+  function renameTeam(event: FormEvent) {
+    event.preventDefault()
+    const channel = channelRef.current
+    if (!channel || nameTaken) return
+    send(channel, 'teamName', { id, name: cleanName(teamDraft) })
+    setTeamDraft('')
   }
 
   function pick(option: string) {
@@ -148,6 +158,9 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
   const rank = ranked.findIndex((p) => p.id === id) + 1
   const myTeam = me?.team ?? null
   const teamRank = snapshot?.teams ? snapshot.teams.findIndex((t) => t.id === myTeam) + 1 : 0
+  const myTeamName = teamName(snapshot?.teams, myTeam)
+  const draft = cleanName(teamDraft)
+  const nameTaken = !!draft && !!snapshot?.teams?.some((t) => t.id !== myTeam && t.name.toLowerCase() === draft.toLowerCase())
   // Choix de l'équipe, entre deux parties : les équipes dans leur ordre fixe (pas celui du classement).
   const teamPicker = snapshot?.teams && snapshot.teamsOpen && (
     <div className="team-picker">
@@ -165,6 +178,20 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
           </button>
         ))}
       </div>
+      {myTeam !== null && (
+        <form className="team-rename" onSubmit={renameTeam}>
+          <input
+            className="input"
+            value={teamDraft}
+            onChange={(e) => setTeamDraft(e.target.value)}
+            maxLength={MAX_NAME_LENGTH}
+            placeholder="Nouveau nom d’équipe"
+            aria-label="Nom de ton équipe"
+          />
+          <button className="btn btn-ghost" type="submit" disabled={!draft || nameTaken}>OK</button>
+          {nameTaken && <p className="verdict-ko">Une autre équipe s’appelle déjà comme ça.</p>}
+        </form>
+      )}
     </div>
   )
   const question = snapshot?.question
@@ -183,7 +210,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
       <header className="player-header">
         <span>Salle <strong>{code}</strong></span>
         <span>
-          {myTeam !== null && <span className={`team-tag team-${myTeam}`}>{TEAM_NAMES[myTeam]}</span>} {name}{me ? ` · ${me.score} pts` : ''}
+          {myTeam !== null && <span className={`team-tag team-${myTeam}`}>{myTeamName}</span>} {name}{me ? ` · ${me.score} pts` : ''}
         </span>
       </header>
 
@@ -295,7 +322,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
             <section className="panel stack">
               <h2>Fin de la séance</h2>
               {snapshot.teams && teamRank > 0 && myTeam !== null && (
-                <div className="verdict verdict-ok">{TEAM_NAMES[myTeam]} finit <strong>{ordinal(teamRank)}</strong></div>
+                <div className="verdict verdict-ok">{myTeamName} finit <strong>{ordinal(teamRank)}</strong></div>
               )}
               {snapshot.teams && <TeamScores teams={snapshot.teams} mine={myTeam} />}
               {rank > 0 && <div className="verdict verdict-ok">Tu finis <strong>{rank}{rank === 1 ? 'er' : 'e'}</strong> avec {me?.score ?? 0} pts</div>}

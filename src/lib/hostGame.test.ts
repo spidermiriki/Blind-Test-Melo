@@ -259,6 +259,27 @@ describe('déroulement d’une partie', () => {
     ])
   })
 
+  it('chaque équipe peut choisir son nom, différent des autres', () => {
+    const media: Media = { play: async () => true, reveal() {}, stop() {} }
+    const game = new HostGame(CLIPS, { mode: 'saisie', rounds: 2, teams: 2 }, media, () => {}, () => {}, () => Date.now())
+    game.join('a', 'Alice') // Velours
+    game.join('b', 'Bob')   // Laiton
+    const names = () => [...game.snapshot().teams!].sort((x, y) => x.id - y.id).map((t) => t.name)
+
+    game.renameTeam('a', '  Les   Otakus ')
+    expect(names()).toEqual(['Les Otakus', 'Laiton'])
+    game.renameTeam('b', 'les otakus') // déjà pris par l'autre équipe : refusé
+    expect(names()).toEqual(['Les Otakus', 'Laiton'])
+    game.renameTeam('b', 'Velours') // le nom de couleur libéré peut être repris
+    expect(names()).toEqual(['Les Otakus', 'Velours'])
+
+    game.start()
+    game.renameTeam('a', 'Pendant la partie') // en pleine partie : refusé
+    expect(names()).toEqual(['Les Otakus', 'Velours'])
+    game.renameTeam('a', '') // vide : retour au nom de la couleur (entre deux parties seulement)
+    expect(names()[0]).toBe('Les Otakus')
+  })
+
   it('classe les équipes vides en dernier', () => {
     const players = [
       { id: 'a', name: 'A', score: 0, online: true, team: 1 },

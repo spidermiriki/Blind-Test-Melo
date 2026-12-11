@@ -19,6 +19,7 @@ export interface PlayerEvents {
   hello: { id: string; name: string }
   answer: { id: string; index: number; value: string }
   team: { id: string; team: number }
+  teamName: { id: string; name: string }
 }
 
 export function openRoomChannel(code: string, presenceKey: string): RealtimeChannel {
