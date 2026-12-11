@@ -910,52 +910,38 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
   display: flex;
   align-items: stretch;
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+  text-align: left;
   pointer-events: none;
 }
 
-/* 1. Le bloc rouge de la catégorie se déroule depuis la gauche */
-.lower-third-tag {
-  display: flex;
-  align-items: center;
-  padding: 0 clamp(10px, 1.2vw, 18px);
-  background: linear-gradient(180deg, #d02445, #9e1230);
-  color: #fff;
-  font-weight: 800;
-  font-size: clamp(0.7rem, 1vw, 1rem);
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  animation: lt-wipe 0.4s cubic-bezier(0.7, 0, 0.3, 1) var(--lt-delay) both;
-}
-
-/* 2. Le bandeau clair suit, souligné d'un filet doré */
+/* 1. Le cartouche sombre à filet doré se déroule depuis la gauche */
 .lower-third-bar {
   display: flex;
   flex-direction: column;
   justify-content: center;
   min-width: 0;
-  padding: clamp(6px, 0.7vw, 10px) clamp(14px, 1.6vw, 24px);
-  background: linear-gradient(180deg, #fffaf0, #efe4cc);
-  border-bottom: 4px solid var(--gold);
+  padding: clamp(8px, 0.9vw, 12px) clamp(16px, 1.8vw, 26px);
+  border-radius: 12px;
+  background: rgba(10, 5, 6, 0.88);
+  box-shadow: inset 0 0 0 2px var(--gold-dim), 0 10px 30px rgba(0, 0, 0, 0.6);
   overflow: hidden;
-  animation: lt-wipe 0.55s cubic-bezier(0.7, 0, 0.3, 1) calc(var(--lt-delay) + 0.25s) both;
+  animation: lt-wipe 0.6s cubic-bezier(0.7, 0, 0.3, 1) var(--lt-delay) both;
 }
 
-/* 3. « C'était » puis le titre montent dans le bandeau */
+/* 2. « C'était » puis le titre montent dans le cartouche */
 .lower-third-label,
 .lower-third-title {
   display: block;
   animation: lt-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .lower-third-label {
-  color: #9e1230;
-  font-weight: 700;
-  font-size: clamp(0.65rem, 0.9vw, 0.9rem);
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  animation-delay: calc(var(--lt-delay) + 0.6s);
+  color: var(--muted);
+  font-size: clamp(0.75rem, 1vw, 1rem);
+  animation-delay: calc(var(--lt-delay) + 0.4s);
 }
 .lower-third-title {
-  color: #1a0d0e;
+  color: var(--gold);
+  text-shadow: 0 0 14px rgba(232, 193, 90, 0.35);
   font-family: var(--display);
   font-weight: 400;
   font-size: clamp(1.1rem, 2.4vw, 2.3rem);
@@ -963,7 +949,7 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  animation-delay: calc(var(--lt-delay) + 0.7s);
+  animation-delay: calc(var(--lt-delay) + 0.5s);
 }
 
 @keyframes lt-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }

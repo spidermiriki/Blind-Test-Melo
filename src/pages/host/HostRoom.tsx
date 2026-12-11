@@ -154,7 +154,6 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
           {/* Bandeau d'info façon journal télé, dans l'image, une fois l'écran dévoilé */}
           {phase === 'reveal' && snapshot?.reveal && round && (
             <div className="lower-third" key={snapshot.reveal.index}>
-              <span className="lower-third-tag">{CATEGORIES[round.clip.category]}</span>
               <div className="lower-third-bar">
                 <span className="lower-third-label">C’était</span>
                 <strong className="lower-third-title">{snapshot.reveal.answer}</strong>
