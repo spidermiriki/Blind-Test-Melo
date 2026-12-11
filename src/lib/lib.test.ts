@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { editDistance, isAnswerCorrect, normalize } from './answers'
 import { MAX_POINTS, MIN_POINTS, pointsFor } from './scoring'
+import { CACHE_MS, MAX_SEARCHES, cachedSearch, rememberSearch } from './searchCache'
 import { decodeEntities, extractYouTubeId, formatTime, looksLikeVideoLink, parseIsoDuration } from './youtube'
 
 describe('réponses', () => {
@@ -82,6 +83,21 @@ describe('YouTube', () => {
     expect(parseIsoDuration('PT45S')).toBe(45)
     expect(parseIsoDuration('n’importe quoi')).toBe(0)
     expect(decodeEntities('Don&#39;t Stop &amp; &quot;Go&quot; &#x2764;')).toBe('Don\'t Stop & "Go" ❤')
+  })
+
+  it('resservit une recherche déjà faite sans repasser par YouTube', () => {
+    const store = new Map<string, string>()
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) }
+    const naruto = [{ id: 'abc', title: 'Naruto OP 1', channel: 'Anime', thumbnail: '', durationSeconds: 90 }]
+
+    expect(cachedSearch('opening naruto', 0, storage)).toBeNull()
+    rememberSearch('Opening  Naruto ', naruto, 0, storage)
+    expect(cachedSearch('opening naruto', 1000, storage)).toEqual(naruto)
+    expect(cachedSearch('opening naruto', CACHE_MS + 1, storage)).toBeNull() // trop vieille
+
+    for (let i = 0; i < MAX_SEARCHES + 5; i++) rememberSearch(`recherche ${i}`, [], i + 1, storage)
+    expect(cachedSearch('recherche 0', 200, storage)).toBeNull()             // la plus ancienne est oubliée
+    expect(cachedSearch(`recherche ${MAX_SEARCHES + 4}`, 200, storage)).toEqual([])
   })
 
   it('formate un temps en minutes:secondes', () => {
