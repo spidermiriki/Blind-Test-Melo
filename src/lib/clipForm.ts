@@ -1,6 +1,6 @@
 import type { ClipDraft } from './types'
 
-export const MIN_DURATION = 5
+export const MIN_DURATION = 10 // 7 s pour répondre, puis au moins quelques secondes de révélation
 export const MAX_DURATION = 60
 export const DEFAULT_DURATION = 20
 const MAX_ACCEPTED = 10

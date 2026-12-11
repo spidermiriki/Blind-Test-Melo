@@ -3,17 +3,16 @@
    Il ne connaît ni React ni Supabase : il reçoit des réponses, pilote la vidéo
    et prévient quand son état change. */
 
-import { buildRounds, scoreAnswer, type Mode, type Phase, type PlayerScore, type RevealInfo, type Round, type Snapshot } from './game'
+import { ANSWER_MS, buildRounds, revealMs, scoreAnswer, type Mode, type Phase, type PlayerScore, type RevealInfo, type Round, type Snapshot } from './game'
 import type { Clip } from './types'
 
 export const COUNTDOWN_SECONDS = 3
-export const REVEAL_MS = 12000
 
 /** Ce que le moteur attend du lecteur vidéo. */
 export interface Media {
   /** Lance l'extrait (caché derrière le rideau) ; se résout quand le son joue vraiment. */
   play(clip: Clip): Promise<boolean>
-  /** Rejoue l'extrait depuis son début, rideau ouvert. */
+  /** Rideau ouvert : l'extrait continue là où il en est, sans coupure. */
   reveal(clip: Clip): void
   stop(): void
 }
@@ -59,7 +58,6 @@ export class HostGame {
   setOnline(ids: Set<string>) {
     for (const player of this.players.values()) player.online = ids.has(player.id)
     this.onChange()
-    if (this.phase === 'question') this.endIfEveryoneAnswered()
   }
 
   start() {
@@ -93,8 +91,8 @@ export class HostGame {
     if (round.options || result.correct) this.results.set(playerId, result)
     if (result.correct) player.score += result.points
     this.onFeedback({ playerId, ...result })
+    // Pas de révélation anticipée : le chrono va toujours jusqu'au bout, pour le suspense.
     this.onChange()
-    this.endIfEveryoneAnswered()
   }
 
   /** L'hôte passe à la suite sans attendre la fin du chrono ou de la révélation. */
@@ -121,17 +119,16 @@ export class HostGame {
             mode: this.settings.mode,
             category: round.clip.category,
             options: this.phase === 'question' ? round.options : null,
-            durationMs: round.clip.duration_seconds * 1000,
-            remainingMs: this.phase === 'question' ? this.remainingMs() : round.clip.duration_seconds * 1000,
+            durationMs: ANSWER_MS,
+            remainingMs: this.phase === 'question' ? this.remainingMs() : ANSWER_MS,
           }
         : null,
     }
   }
 
   remainingMs(): number {
-    const round = this.round
-    if (!round || this.phase !== 'question') return 0
-    return Math.max(0, round.clip.duration_seconds * 1000 - (this.now() - this.questionStart))
+    if (!this.round || this.phase !== 'question') return 0
+    return Math.max(0, ANSWER_MS - (this.now() - this.questionStart))
   }
 
   destroy() {
@@ -179,16 +176,7 @@ export class HostGame {
     this.countdown = null
     this.questionStart = this.now()
     this.onChange()
-    this.later(round.clip.duration_seconds * 1000, () => this.endQuestion())
-  }
-
-  private endIfEveryoneAnswered() {
-    const online = [...this.players.values()].filter((p) => p.online)
-    const done = online.every((p) => {
-      const r = this.results.get(p.id)
-      return r && (this.settings.mode === 'qcm' || r.correct)
-    })
-    if (online.length > 0 && done) this.endQuestion()
+    this.later(ANSWER_MS, () => this.endQuestion())
   }
 
   private endQuestion() {
@@ -203,7 +191,7 @@ export class HostGame {
     }
     this.media.reveal(round.clip)
     this.onChange()
-    this.later(REVEAL_MS, () => this.nextRound())
+    this.later(revealMs(round.clip), () => this.nextRound())
   }
 
   private later(ms: number, action: () => void) {

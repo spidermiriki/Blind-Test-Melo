@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
 import { useYouTubePlayer } from '../../components/useYouTubePlayer'
 import { DEFAULT_DURATION, MAX_DURATION, MIN_DURATION, parseAccepted, validateClip } from '../../lib/clipForm'
+import { ANSWER_MS } from '../../lib/game'
 import { deleteClip, getPack, listClips, reorderClips, saveClip, updatePack } from '../../lib/packs'
 import { CATEGORIES, type Category, type Clip, type ClipDraft, type Pack } from '../../lib/types'
 import { extractYouTubeId, formatTime } from '../../lib/youtube'
@@ -205,7 +206,10 @@ export function PackEditor() {
           </div>
 
           <label className="field">
-            <span>Durée de l’extrait : <strong>{duration} s</strong></span>
+            <span>
+              Durée totale de l’extrait : <strong>{duration} s</strong>{' '}
+              <em>{ANSWER_MS / 1000} s pour répondre, puis {Math.max(5, duration - ANSWER_MS / 1000)} s de révélation</em>
+            </span>
             <input type="range" min={MIN_DURATION} max={MAX_DURATION} value={duration} onChange={(e) => setDuration(Number(e.target.value))} />
           </label>
 

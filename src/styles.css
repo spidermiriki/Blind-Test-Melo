@@ -958,3 +958,22 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
 
 .input-wrong { animation: shake 0.35s; box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.9), 0 0 0 2px var(--danger); }
 @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+/* --- Dernières secondes : bip, vibration et pression visuelle -------------------- */
+
+.big-timer-hurry { color: #ff8a7a; text-shadow: 0 0 30px rgba(255, 80, 60, 0.8); animation: hurry-pop 0.4s ease-out; }
+.timer-bar-hurry span { background: linear-gradient(90deg, #b3163a, #ff6b5a); }
+.timer-bar-hurry { animation: hurry-shake 0.3s; }
+
+.hurry-count {
+  align-self: center;
+  font-family: var(--display);
+  font-size: 3rem;
+  line-height: 1;
+  color: #ff8a7a;
+  text-shadow: 0 0 18px rgba(255, 80, 60, 0.8);
+  animation: hurry-pop 0.4s ease-out;
+}
+
+@keyframes hurry-pop { from { transform: scale(1.5); opacity: 0.3; } }
+@keyframes hurry-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }

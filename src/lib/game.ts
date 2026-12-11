@@ -49,6 +49,18 @@ export interface Snapshot {
 
 export const MAX_ROUNDS = 30
 
+/** Temps pour répondre : toujours le même, même si tout le monde a déjà répondu. */
+export const ANSWER_MS = 7000
+const MIN_REVEAL_MS = 5000
+
+/**
+ * Durée de la révélation : l'extrait continue sans coupure, rideau ouvert,
+ * jusqu'à la fin de sa durée totale (au moins quelques secondes).
+ */
+export function revealMs(clip: Clip): number {
+  return Math.max(MIN_REVEAL_MS, clip.duration_seconds * 1000 - ANSWER_MS)
+}
+
 /** Tire les manches de la partie au hasard parmi les extraits des packs choisis. */
 export function buildRounds(clips: Clip[], count: number, mode: Mode, random: () => number = Math.random): Round[] {
   const shuffled = [...clips]
@@ -67,8 +79,7 @@ export function scoreAnswer(round: Round, value: string, elapsedMs: number): { c
   const correct = round.options
     ? value === round.clip.answer
     : isAnswerCorrect(value, allAnswers(round.clip))
-  const durationMs = round.clip.duration_seconds * 1000
-  return { correct, points: correct ? pointsFor(elapsedMs, durationMs) : 0 }
+  return { correct, points: correct ? pointsFor(elapsedMs, ANSWER_MS) : 0 }
 }
 
 /** Classement : meilleur score d'abord, puis par ordre alphabétique. */

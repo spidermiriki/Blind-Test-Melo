@@ -131,6 +131,13 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
   const rank = ranked.findIndex((p) => p.id === id) + 1
   const question = snapshot?.question
   const remaining = question ? Math.max(0, deadline - Date.now()) : 0
+  const secondsLeft = phase === 'question' && question ? Math.ceil(remaining / 1000) : null
+  const hurry = secondsLeft !== null && secondsLeft <= 3
+
+  // Le téléphone vibre à 3, 2 et 1 secondes de la fin (en même temps que les bips de la salle).
+  useEffect(() => {
+    if (secondsLeft !== null && secondsLeft >= 1 && secondsLeft <= 3) navigator.vibrate?.(secondsLeft === 1 ? 200 : 60)
+  }, [secondsLeft])
 
   return (
     <main className="stage stage-player">
@@ -177,7 +184,8 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
                 <span className="category-tag">{CATEGORIES[question.category]}</span>
                 <span className="muted">Manche {question.index} / {question.total}</span>
               </div>
-              <div className="timer-bar"><span style={{ width: `${(remaining / question.durationMs) * 100}%` }} /></div>
+              <div className={`timer-bar${hurry ? ' timer-bar-hurry' : ''}`}><span style={{ width: `${(remaining / question.durationMs) * 100}%` }} /></div>
+              {hurry && <div className="hurry-count" key={secondsLeft}>{secondsLeft}</div>}
 
               {question.options ? (
                 <div className="options">
