@@ -3,8 +3,13 @@ import { loadYouTubeApi, type YTPlayer } from '../lib/youtubeApi'
 
 const TIME_POLL_MS = 100
 
+const DEFAULT_PLAYER_VARS = { rel: 0, playsinline: 1, modestbranding: 1 }
+
 /** Crée un lecteur YouTube dans `container` et suit sa position de lecture. */
-export function useYouTubePlayer(container: RefObject<HTMLDivElement>) {
+export function useYouTubePlayer(
+  container: RefObject<HTMLDivElement>,
+  playerVars: Record<string, number | string> = DEFAULT_PLAYER_VARS,
+) {
   const playerRef = useRef<YTPlayer | null>(null)
   const [ready, setReady] = useState(false)
   const [time, setTime] = useState(0)
@@ -24,7 +29,7 @@ export function useYouTubePlayer(container: RefObject<HTMLDivElement>) {
         player = new YT.Player(mount, {
           width: '100%',
           height: '100%',
-          playerVars: { rel: 0, playsinline: 1, modestbranding: 1 },
+          playerVars,
           events: {
             onReady: () => {
               if (cancelled) return
@@ -49,7 +54,7 @@ export function useYouTubePlayer(container: RefObject<HTMLDivElement>) {
       playerRef.current = null
       setReady(false)
     }
-  }, [container])
+  }, [container, playerVars])
 
   return { player: playerRef, ready, time, playing, error }
 }
