@@ -5,6 +5,7 @@ import { FilmGrain } from '../../components/FilmGrain'
 import { Icon } from '../../components/Icon'
 import { QrCode } from '../../components/QrCode'
 import { useYouTubePlayer } from '../../components/useYouTubePlayer'
+import { beep, unlockAudio } from '../../lib/beep'
 import { ranking } from '../../lib/game'
 import { HostGame, type Media } from '../../lib/hostGame'
 import { HOST_KEY, openRoomChannel, presentKeys, send, type PlayerEvents } from '../../lib/realtime'
@@ -41,8 +42,8 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
       p.pauseVideo()
       return false
     },
-    reveal(clip) {
-      player.current?.seekTo(Number(clip.start_seconds), true)
+    reveal() {
+      // Pas de retour au début : l'extrait continue là où il en est, le rideau s'ouvre dessus.
       player.current?.playVideo()
     },
     stop() {
@@ -114,6 +115,18 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
   }, [phase])
 
   const snapshot = game?.snapshot()
+  const secondsLeft = snapshot?.question && phase === 'question' ? Math.ceil(snapshot.question.remainingMs / 1000) : null
+
+  // Bip à 3, 2 et 1 secondes de la fin, pour faire monter la pression.
+  useEffect(() => {
+    if (secondsLeft !== null && secondsLeft >= 1 && secondsLeft <= 3) beep(secondsLeft === 1)
+  }, [secondsLeft])
+
+  function start() {
+    unlockAudio()
+    game?.start()
+  }
+
   const players = snapshot ? ranking(snapshot.players) : []
   const online = players.filter((p) => p.online)
   const curtainOpen = phase === 'lobby' || phase === 'reveal'
@@ -155,7 +168,7 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
               <ul className="player-chips">
                 {online.map((p) => <li key={p.id}>{p.name}</li>)}
               </ul>
-              <button className="btn btn-gold btn-block" disabled={online.length === 0 || !ready} onClick={() => game?.start()}>
+              <button className="btn btn-gold btn-block" disabled={online.length === 0 || !ready} onClick={start}>
                 <Icon name="play" /> {ready ? 'Lancer la séance' : 'Chargement du lecteur…'}
               </button>
               <button className="btn btn-ghost btn-block" onClick={onExit}><Icon name="back" /> Changer les réglages</button>
@@ -172,7 +185,7 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
         {phase === 'question' && snapshot?.question && round && (
           <section className="question">
             <span className="category-tag">{CATEGORIES[snapshot.question.category]}</span>
-            <div className="big-timer">{Math.ceil(snapshot.question.remainingMs / 1000)}</div>
+            <div className={`big-timer${secondsLeft !== null && secondsLeft <= 3 ? ' big-timer-hurry' : ''}`} key={secondsLeft}>{secondsLeft}</div>
             <div className="timer-bar"><span style={{ width: `${(snapshot.question.remainingMs / snapshot.question.durationMs) * 100}%` }} /></div>
             <p className="answered-count">{snapshot.answered.length} / {online.length} {setup.mode === 'qcm' ? 'ont répondu' : 'ont trouvé'}</p>
             {round.options && (
@@ -224,7 +237,7 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
               </ol>
             )}
             <div className="row">
-              <button className="btn btn-gold" onClick={() => game?.start()}><Icon name="play" /> Rejouer</button>
+              <button className="btn btn-gold" onClick={start}><Icon name="play" /> Rejouer</button>
               <button className="btn btn-ghost" onClick={() => game?.backToLobby()}>Salle d’attente</button>
             </div>
           </section>

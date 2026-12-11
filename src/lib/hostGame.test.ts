@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { COUNTDOWN_SECONDS, HostGame, REVEAL_MS, type Feedback, type Media } from './hostGame'
-import type { Mode } from './game'
+import { COUNTDOWN_SECONDS, HostGame, type Feedback, type Media } from './hostGame'
+import { ANSWER_MS, revealMs, type Mode } from './game'
 import type { Clip } from './types'
 
 const clip = (id: string, answer: string): Clip => ({
@@ -46,10 +46,10 @@ describe('déroulement d’une partie', () => {
       expect(snap.question?.options).toBeNull()
       expect(JSON.stringify(snap)).not.toContain(game.round!.clip.answer) // la réponse ne fuite jamais
 
-      await vi.advanceTimersByTimeAsync(20000) // personne ne trouve : fin du chrono
+      await vi.advanceTimersByTimeAsync(ANSWER_MS) // personne ne trouve : fin du chrono
       expect(game.snapshot().phase).toBe('reveal')
       expect(game.snapshot().reveal?.answer).toBe(game.round!.clip.answer)
-      await vi.advanceTimersByTimeAsync(REVEAL_MS)
+      await vi.advanceTimersByTimeAsync(revealMs(game.round!.clip)) // le reste de l'extrait : 20 − 7 = 13 s
     }
     expect(game.snapshot().phase).toBe('podium')
     expect(media.revealed).toHaveLength(2)
@@ -66,13 +66,28 @@ describe('déroulement d’une partie', () => {
     game.answer('a', 1, answer)
     expect(feedback.at(-1)).toMatchObject({ playerId: 'a', correct: true, points: 1000 })
 
-    await vi.advanceTimersByTimeAsync(10000)
+    await vi.advanceTimersByTimeAsync(ANSWER_MS / 2)
     game.answer('b', 1, answer.toLowerCase())
     expect(feedback.at(-1)).toMatchObject({ playerId: 'b', correct: true, points: 650 })
-
-    // Tout le monde a trouvé : révélation immédiate
-    expect(game.snapshot().phase).toBe('reveal')
     expect(game.players.get('a')?.score).toBe(1000)
+
+    // Tout le monde a trouvé, mais le chrono va jusqu'au bout pour le suspense.
+    expect(game.snapshot().phase).toBe('question')
+    await vi.advanceTimersByTimeAsync(ANSWER_MS / 2)
+    expect(game.snapshot().phase).toBe('reveal')
+  })
+
+  it('laisse toujours 7 secondes pour répondre et reprend l’extrait sans coupure', async () => {
+    const { game, media } = setup('qcm')
+    game.start()
+    await toQuestion()
+    expect(game.snapshot().question?.durationMs).toBe(7000)
+    await vi.advanceTimersByTimeAsync(6900)
+    expect(game.snapshot().phase).toBe('question')
+    await vi.advanceTimersByTimeAsync(100)
+    expect(game.snapshot().phase).toBe('reveal')
+    expect(media.play).toHaveBeenCalledTimes(1) // la vidéo n'est pas relancée à la révélation
+    expect(media.revealed).toHaveLength(1)
   })
 
   it('en QCM, une seule tentative par manche', async () => {
