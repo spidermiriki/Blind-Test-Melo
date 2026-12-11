@@ -3,6 +3,7 @@ export const CATEGORIES = {
   musique: 'Musique',
   disney: 'Disney',
   film: 'Film',
+  replique: 'Réplique de film',
   serie: 'Série',
   jeu: 'Jeu vidéo',
   autre: 'Autre',
