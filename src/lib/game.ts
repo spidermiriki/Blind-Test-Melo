@@ -1,0 +1,77 @@
+import { isAnswerCorrect } from './answers'
+import { allAnswers } from './clipForm'
+import { pickOptions } from './distractors'
+import { pointsFor } from './scoring'
+import type { Category, Clip } from './types'
+
+export type Mode = 'qcm' | 'saisie'
+
+/** Une manche : l'extrait joué et, en QCM, les propositions affichées. */
+export interface Round {
+  clip: Clip
+  options: string[] | null
+}
+
+/** Ce que l'écran de la salle envoie aux téléphones. Jamais la réponse avant la révélation. */
+export type Phase = 'lobby' | 'countdown' | 'question' | 'reveal' | 'podium'
+
+export interface PlayerScore {
+  id: string
+  name: string
+  score: number
+  online: boolean
+}
+
+export interface QuestionInfo {
+  index: number            // numéro de la manche, à partir de 1
+  total: number
+  mode: Mode
+  category: Category
+  options: string[] | null
+  remainingMs: number      // temps restant au moment de l'envoi
+  durationMs: number
+}
+
+export interface RevealInfo {
+  index: number
+  answer: string
+  results: Record<string, { correct: boolean; points: number }>
+}
+
+export interface Snapshot {
+  phase: Phase
+  players: PlayerScore[]
+  question: QuestionInfo | null
+  reveal: RevealInfo | null
+  answered: string[]       // joueurs qui ont déjà répondu (bonne réponse en saisie)
+  countdown: number | null
+}
+
+export const MAX_ROUNDS = 30
+
+/** Tire les manches de la partie au hasard parmi les extraits des packs choisis. */
+export function buildRounds(clips: Clip[], count: number, mode: Mode, random: () => number = Math.random): Round[] {
+  const shuffled = [...clips]
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+  }
+  return shuffled.slice(0, Math.max(1, Math.min(count, MAX_ROUNDS))).map((clip) => ({
+    clip,
+    options: mode === 'qcm' ? pickOptions(clip, clips, random) : null,
+  }))
+}
+
+/** Points gagnés pour une réponse : 0 si elle est fausse. */
+export function scoreAnswer(round: Round, value: string, elapsedMs: number): { correct: boolean; points: number } {
+  const correct = round.options
+    ? value === round.clip.answer
+    : isAnswerCorrect(value, allAnswers(round.clip))
+  const durationMs = round.clip.duration_seconds * 1000
+  return { correct, points: correct ? pointsFor(elapsedMs, durationMs) : 0 }
+}
+
+/** Classement : meilleur score d'abord, puis par ordre alphabétique. */
+export function ranking(players: PlayerScore[]): PlayerScore[] {
+  return [...players].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+}

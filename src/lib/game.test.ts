@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest'
+import { normalize } from './answers'
+import { OPTION_COUNT, pickOptions } from './distractors'
+import { buildRounds, ranking, scoreAnswer } from './game'
+import { cleanName, generateRoomCode } from './room'
+import type { Category, Clip } from './types'
+
+let nextId = 0
+const clip = (answer: string, category: Category = 'anime', accepted: string[] = []): Clip => ({
+  id: String(++nextId),
+  pack_id: 'p',
+  youtube_id: 'dQw4w9WgXcQ',
+  start_seconds: 0,
+  duration_seconds: 20,
+  category,
+  answer,
+  accepted_answers: accepted,
+  position: 0,
+})
+
+describe('QCM', () => {
+  it('propose 4 réponses distinctes, dont la bonne, même avec un tout petit pack', () => {
+    const jojo = clip('JoJo’s Bizarre Adventure', 'anime', ['Jojo'])
+    const options = pickOptions(jojo, [jojo, clip('Naruto')])
+    expect(options).toHaveLength(OPTION_COUNT)
+    expect(options).toContain(jojo.answer)
+    expect(new Set(options.map(normalize)).size).toBe(OPTION_COUNT)
+    expect(options).toContain('Naruto') // d'abord les réponses de la même catégorie
+  })
+
+  it('ne propose jamais une variante de la bonne réponse comme mauvaise réponse', () => {
+    const snk = clip('L’Attaque des Titans', 'anime', ['Shingeki no Kyojin'])
+    const pool = [snk, clip('Shingeki no Kyojin'), clip('l’attaque des titans')]
+    for (let i = 0; i < 20; i++) {
+      const options = pickOptions(snk, pool)
+      expect(options.filter((o) => normalize(o).includes('titans') || normalize(o).includes('shingeki'))).toEqual([snk.answer])
+    }
+  })
+})
+
+describe('partie', () => {
+  const clips = [clip('A'), clip('B'), clip('C')]
+
+  it('tire autant de manches que demandé, dans la limite des extraits', () => {
+    expect(buildRounds(clips, 2, 'saisie')).toHaveLength(2)
+    expect(buildRounds(clips, 10, 'saisie')).toHaveLength(3)
+    expect(buildRounds(clips, 3, 'qcm').every((r) => r.options?.length === OPTION_COUNT)).toBe(true)
+    expect(buildRounds(clips, 3, 'saisie').every((r) => r.options === null)).toBe(true)
+  })
+
+  it('note les réponses selon le mode et la rapidité', () => {
+    const round = { clip: clip('One Piece', 'anime', ['OP']), options: null }
+    expect(scoreAnswer(round, 'one pice', 0)).toEqual({ correct: true, points: 1000 })
+    expect(scoreAnswer(round, 'op', 20000)).toEqual({ correct: true, points: 300 })
+    expect(scoreAnswer(round, 'naruto', 0)).toEqual({ correct: false, points: 0 })
+
+    const qcm = { clip: clip('Naruto'), options: ['Naruto', 'Bleach', 'Pokémon', 'Death Note'] }
+    expect(scoreAnswer(qcm, 'Naruto', 10000).correct).toBe(true)
+    expect(scoreAnswer(qcm, 'Bleach', 10000).correct).toBe(false)
+  })
+
+  it('classe les joueurs par score', () => {
+    const players = [
+      { id: '1', name: 'Zoé', score: 500, online: true },
+      { id: '2', name: 'Alex', score: 900, online: true },
+      { id: '3', name: 'Bob', score: 500, online: false },
+    ]
+    expect(ranking(players).map((p) => p.name)).toEqual(['Alex', 'Bob', 'Zoé'])
+  })
+})
+
+describe('salle', () => {
+  it('génère des codes de 4 caractères sans lettres ambiguës', () => {
+    for (let i = 0; i < 100; i++) expect(generateRoomCode()).toMatch(/^[A-HJ-NP-Z2-9]{4}$/)
+  })
+
+  it('nettoie les pseudos', () => {
+    expect(cleanName('   Super   Joueur  ')).toBe('Super Joueur')
+    expect(cleanName('x'.repeat(50))).toHaveLength(20)
+  })
+})

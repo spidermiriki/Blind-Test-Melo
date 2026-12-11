@@ -1,0 +1,78 @@
+import { normalize } from './answers'
+import type { Category, Clip } from './types'
+
+export const OPTION_COUNT = 4
+
+/** Réserve de titres connus, pour compléter le QCM quand les packs choisis n'ont pas assez de réponses. */
+export const FALLBACK_TITLES: Record<Category, string[]> = {
+  anime: [
+    'Naruto', 'One Piece', 'Dragon Ball Z', 'L’Attaque des Titans', 'Death Note', 'My Hero Academia',
+    'Demon Slayer', 'Fullmetal Alchemist', 'Hunter x Hunter', 'Jujutsu Kaisen', 'Bleach', 'Tokyo Ghoul',
+    'Sailor Moon', 'Cowboy Bebop', 'Neon Genesis Evangelion', 'One Punch Man', 'Chainsaw Man', 'Pokémon',
+  ],
+  musique: [
+    'Bohemian Rhapsody', 'Billie Jean', 'Smells Like Teen Spirit', 'Rolling in the Deep', 'Shape of You',
+    'Blinding Lights', 'Thriller', 'Hotel California', 'Uptown Funk', 'Wonderwall', 'Bad Guy', 'Despacito',
+    'Get Lucky', 'Alors on danse', 'Dernière danse', 'Papaoutai', 'Formidable', 'Djadja',
+  ],
+  disney: [
+    'Le Roi Lion', 'La Reine des neiges', 'Aladdin', 'La Petite Sirène', 'La Belle et la Bête', 'Mulan',
+    'Hercule', 'Raiponce', 'Vaiana', 'Encanto', 'Coco', 'Toy Story', 'Le Livre de la jungle', 'Pocahontas',
+    'Tarzan', 'Zootopie', 'Lilo et Stitch', 'Blanche-Neige',
+  ],
+  film: [
+    'Titanic', 'Star Wars', 'Le Seigneur des anneaux', 'Harry Potter', 'Retour vers le futur', 'Jurassic Park',
+    'Pulp Fiction', 'Le Parrain', 'Matrix', 'Inception', 'Gladiator', 'Forrest Gump', 'Les Bronzés',
+    'Le Dîner de cons', 'Intouchables', 'La Cité de la peur', 'Bienvenue chez les Ch’tis', 'Interstellar',
+  ],
+  serie: [
+    'Friends', 'Game of Thrones', 'Breaking Bad', 'Stranger Things', 'The Office', 'Kaamelott',
+    'Les Simpson', 'La Casa de Papel', 'Prison Break', 'Lost', 'Dr House', 'How I Met Your Mother',
+    'The Witcher', 'Squid Game', 'Mercredi', 'Lupin', 'Peaky Blinders', 'Sherlock',
+  ],
+  jeu: [
+    'Super Mario Bros', 'The Legend of Zelda', 'Pokémon Rouge et Bleu', 'Tetris', 'Minecraft', 'Fortnite',
+    'Final Fantasy VII', 'Sonic the Hedgehog', 'Halo', 'The Last of Us', 'Undertale', 'Skyrim',
+    'League of Legends', 'Street Fighter II', 'Pac-Man', 'Animal Crossing', 'Kingdom Hearts', 'Overwatch',
+  ],
+  autre: [
+    'Le Roi Lion', 'Friends', 'Naruto', 'Titanic', 'Super Mario Bros', 'Bohemian Rhapsody',
+    'Star Wars', 'Pokémon', 'La Reine des neiges', 'Game of Thrones', 'Harry Potter', 'Thriller',
+  ],
+}
+
+function shuffle<T>(items: T[], random: () => number): T[] {
+  const result = [...items]
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[result[i], result[j]] = [result[j], result[i]]
+  }
+  return result
+}
+
+/**
+ * Les 4 propositions d'un QCM, mélangées : la bonne réponse et 3 mauvaises, prises
+ * d'abord dans la même catégorie des packs joués, puis dans les autres extraits,
+ * puis dans la réserve de titres connus. Jamais deux propositions équivalentes.
+ */
+export function pickOptions(clip: Clip, pool: Clip[], random: () => number = Math.random): string[] {
+  const taken = new Set([clip.answer, ...clip.accepted_answers].map(normalize))
+  const options = [clip.answer]
+
+  const candidates = [
+    ...shuffle(pool.filter((c) => c.id !== clip.id && c.category === clip.category).map((c) => c.answer), random),
+    ...shuffle(pool.filter((c) => c.id !== clip.id && c.category !== clip.category).map((c) => c.answer), random),
+    ...shuffle(FALLBACK_TITLES[clip.category], random),
+    ...shuffle(FALLBACK_TITLES.autre, random),
+  ]
+
+  for (const candidate of candidates) {
+    if (options.length === OPTION_COUNT) break
+    const key = normalize(candidate)
+    if (key && !taken.has(key)) {
+      taken.add(key)
+      options.push(candidate)
+    }
+  }
+  return shuffle(options, random)
+}
