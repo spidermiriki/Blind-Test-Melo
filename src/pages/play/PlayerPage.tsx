@@ -4,7 +4,8 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { FilmGrain } from '../../components/FilmGrain'
 import { FinalBadge, GameHighlights, streakText } from '../../components/GameHighlights'
 import { Icon } from '../../components/Icon'
-import { ranking, type Snapshot } from '../../lib/game'
+import { TeamScores, ordinal } from '../../components/Teams'
+import { ranking, TEAM_NAMES, type Snapshot } from '../../lib/game'
 import type { Feedback } from '../../lib/hostGame'
 import { HOST_KEY, openRoomChannel, presentKeys, send, type HostEvents } from '../../lib/realtime'
 import { cleanName, MAX_NAME_LENGTH, playerIdentity, rememberName } from '../../lib/room'
@@ -122,6 +123,11 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
     send(channel, 'answer', { id, index: snapshot.question.index, value })
   }
 
+  function chooseTeam(team: number) {
+    const channel = channelRef.current
+    if (channel) send(channel, 'team', { id, team })
+  }
+
   function pick(option: string) {
     if (choice) return
     setChoice(option)
@@ -140,6 +146,27 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
   const me = snapshot?.players.find((p) => p.id === id)
   const ranked = snapshot ? ranking(snapshot.players) : []
   const rank = ranked.findIndex((p) => p.id === id) + 1
+  const myTeam = me?.team ?? null
+  const teamRank = snapshot?.teams ? snapshot.teams.findIndex((t) => t.id === myTeam) + 1 : 0
+  // Choix de l'équipe, entre deux parties : les équipes dans leur ordre fixe (pas celui du classement).
+  const teamPicker = snapshot?.teams && snapshot.teamsOpen && (
+    <div className="team-picker">
+      <p className="muted">Ton équipe</p>
+      <div className="team-picker-buttons">
+        {[...snapshot.teams].sort((a, b) => a.id - b.id).map((team) => (
+          <button
+            key={team.id}
+            type="button"
+            className={`team-button team-${team.id}${team.id === myTeam ? ' team-mine' : ''}`}
+            onClick={() => chooseTeam(team.id)}
+            aria-pressed={team.id === myTeam}
+          >
+            {team.name} <span>{team.members}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
   const question = snapshot?.question
   const remaining = question ? Math.max(0, deadline - Date.now()) : 0
   const secondsLeft = phase === 'question' && question ? Math.ceil(remaining / 1000) : null
@@ -155,7 +182,9 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
       <FilmGrain />
       <header className="player-header">
         <span>Salle <strong>{code}</strong></span>
-        <span>{name}{me ? ` · ${me.score} pts` : ''}</span>
+        <span>
+          {myTeam !== null && <span className={`team-tag team-${myTeam}`}>{TEAM_NAMES[myTeam]}</span>} {name}{me ? ` · ${me.score} pts` : ''}
+        </span>
       </header>
 
       {error && <p className="notice">{error}</p>}
@@ -175,6 +204,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
             <section className="panel stack">
               <h2>Tu es dans la salle</h2>
               <p className="muted">La séance va bientôt commencer. Regarde l’écran !</p>
+              {teamPicker}
               <ul className="player-chips">
                 {snapshot.players.filter((p) => p.online).map((p) => <li key={p.id} className={p.id === id ? 'me' : ''}>{p.name}</li>)}
               </ul>
@@ -257,17 +287,23 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
                   )
                 : <div className="verdict verdict-ko">Pas cette fois…</div>}
               {rank > 0 && <p className="muted">Tu es <strong>{rank}{rank === 1 ? 'er' : 'e'}</strong> sur {ranked.length}</p>}
+              {snapshot.teams && <TeamScores teams={snapshot.teams} mine={myTeam} />}
             </section>
           )}
 
           {phase === 'podium' && (
             <section className="panel stack">
               <h2>Fin de la séance</h2>
+              {snapshot.teams && teamRank > 0 && myTeam !== null && (
+                <div className="verdict verdict-ok">{TEAM_NAMES[myTeam]} finit <strong>{ordinal(teamRank)}</strong></div>
+              )}
+              {snapshot.teams && <TeamScores teams={snapshot.teams} mine={myTeam} />}
               {rank > 0 && <div className="verdict verdict-ok">Tu finis <strong>{rank}{rank === 1 ? 'er' : 'e'}</strong> avec {me?.score ?? 0} pts</div>}
               <ol className="mini-scores">
                 {ranked.slice(0, 5).map((p) => <li key={p.id} className={p.id === id ? 'found' : ''}><span>{p.name}</span><span /><strong>{p.score}</strong></li>)}
               </ol>
               <GameHighlights stats={snapshot.stats} compact />
+              {teamPicker}
             </section>
           )}
         </>

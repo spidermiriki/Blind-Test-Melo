@@ -4,7 +4,7 @@ import { CinemaCurtain } from '../../components/CinemaCurtain'
 import { FilmGrain } from '../../components/FilmGrain'
 import { Icon } from '../../components/Icon'
 import { countByCategory, listClips } from '../../lib/clips'
-import { MAX_ROUNDS, type Mode } from '../../lib/game'
+import { MAX_ROUNDS, MAX_TEAMS, MIN_TEAMS, type Mode } from '../../lib/game'
 import { forgetPlayed, recentlyPlayed } from '../../lib/history'
 import type { SavedGame } from '../../lib/savedGame'
 import { ALL_CATEGORIES, CATEGORIES, type Category, type Clip } from '../../lib/types'
@@ -13,9 +13,11 @@ export interface GameSetup {
   clips: Clip[]
   mode: Mode
   rounds: number
+  teams?: number // nombre d'équipes, 0 ou absent pour chacun pour soi
 }
 
 const DEFAULT_ROUNDS = 10
+const TEAM_CHOICES = Array.from({ length: MAX_TEAMS - MIN_TEAMS + 1 }, (_, i) => MIN_TEAMS + i)
 
 interface Props {
   saved: SavedGame | null
@@ -30,6 +32,7 @@ export function HostSetup({ saved, onResume, onForget, onReady }: Props) {
   const [selected, setSelected] = useState<Set<Category>>(new Set())
   const [mode, setMode] = useState<Mode>('qcm')
   const [rounds, setRounds] = useState(DEFAULT_ROUNDS)
+  const [teams, setTeams] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [playedTonight, setPlayedTonight] = useState(() => recentlyPlayed().size)
@@ -59,7 +62,7 @@ export function HostSetup({ saved, onResume, onForget, onReady }: Props) {
     setError('')
     try {
       const clips = await listClips([...selected])
-      onReady({ clips, mode, rounds: Math.min(rounds, clips.length) })
+      onReady({ clips, mode, rounds: Math.min(rounds, clips.length), teams })
     } catch (e) {
       setError((e as Error).message)
       setLoading(false)
@@ -127,6 +130,28 @@ export function HostSetup({ saved, onResume, onForget, onReady }: Props) {
               <span>On tape le titre, plusieurs essais</span>
             </button>
           </div>
+        </div>
+
+        <div className="field">
+          <span>Les joueurs</span>
+          <div className="mode-choice">
+            <button type="button" className={`ticket${teams === 0 ? ' ticket-on' : ''}`} onClick={() => setTeams(0)} aria-pressed={teams === 0}>
+              <strong>Chacun pour soi</strong>
+              <span>Un classement par joueur</span>
+            </button>
+            <button type="button" className={`ticket${teams > 0 ? ' ticket-on' : ''}`} onClick={() => setTeams(teams || MIN_TEAMS)} aria-pressed={teams > 0}>
+              <strong>En équipes</strong>
+              <span>Chacun choisit son équipe sur son téléphone</span>
+            </button>
+          </div>
+          {teams > 0 && (
+            <div className="row team-count">
+              <span className="muted">Nombre d’équipes</span>
+              {TEAM_CHOICES.map((n) => (
+                <button key={n} type="button" className={`btn btn-small ${teams === n ? 'btn-gold' : 'btn-ghost'}`} onClick={() => setTeams(n)} aria-pressed={teams === n}>{n}</button>
+              ))}
+            </div>
+          )}
         </div>
 
         {playedTonight > 0 && (

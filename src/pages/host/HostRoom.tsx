@@ -3,11 +3,12 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { CinemaCurtain } from '../../components/CinemaCurtain'
 import { FilmGrain } from '../../components/FilmGrain'
 import { FinalBadge, GameHighlights, streakText } from '../../components/GameHighlights'
+import { TeamColumns, TeamScores } from '../../components/Teams'
 import { Icon } from '../../components/Icon'
 import { QrCode } from '../../components/QrCode'
 import { useYouTubePlayer } from '../../components/useYouTubePlayer'
 import { beep, projector, unlockAudio } from '../../lib/sounds'
-import { ranking } from '../../lib/game'
+import { ranking, TEAM_NAMES } from '../../lib/game'
 import { markPlayed, recentlyPlayed } from '../../lib/history'
 import { COUNTDOWN_SECONDS, HostGame, type Media } from '../../lib/hostGame'
 import { HOST_KEY, openRoomChannel, presentKeys, send, type PlayerEvents } from '../../lib/realtime'
@@ -77,12 +78,12 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
     // Chaque changement est sauvegardé, pour pouvoir reprendre la partie si la page se recharge.
     const persist = () => {
       const state = gameRef.current?.exportState()
-      if (state) saveGame({ code, setup: { clips: setup.clips, mode: setup.mode, rounds: setup.rounds }, ...state })
+      if (state) saveGame({ code, setup: { clips: setup.clips, mode: setup.mode, rounds: setup.rounds, teams: setup.teams }, ...state })
       else forgetSavedGame()
     }
     const game = new HostGame(
       setup.clips,
-      { mode: setup.mode, rounds: setup.rounds, history: { played: recentlyPlayed, add: markPlayed } },
+      { mode: setup.mode, rounds: setup.rounds, teams: setup.teams, history: { played: recentlyPlayed, add: markPlayed } },
       media,
       () => {
         setVersion((v) => v + 1)
@@ -107,6 +108,9 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
       })
       .on('broadcast', { event: 'answer' }, ({ payload }: { payload: PlayerEvents['answer'] }) => {
         game.answer(payload.id, payload.index, String(payload.value).slice(0, 120))
+      })
+      .on('broadcast', { event: 'team' }, ({ payload }: { payload: PlayerEvents['team'] }) => {
+        game.setTeam(payload.id, Number(payload.team))
       })
       .on('presence', { event: 'sync' }, () => {
         const keys = presentKeys(channel)
@@ -219,9 +223,18 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
             <div className="panel lobby-players stack">
               <h2>Dans la salle <span className="count">{online.length}</span></h2>
               {online.length === 0 && <p className="muted">En attente des premiers spectateurs…</p>}
-              <ul className="player-chips">
-                {online.map((p) => <li key={p.id}>{p.name}</li>)}
-              </ul>
+              {game?.teamCount ? (
+                <>
+                  <TeamColumns players={players} teamCount={game.teamCount} />
+                  {snapshot?.teamsOpen && online.length > 1 && (
+                    <button className="btn btn-ghost btn-block" onClick={() => game.shuffleTeams()}>Mélanger les équipes au hasard</button>
+                  )}
+                </>
+              ) : (
+                <ul className="player-chips">
+                  {online.map((p) => <li key={p.id}>{p.name}</li>)}
+                </ul>
+              )}
               {pendingResume !== null ? (
                 <>
                   <p className="muted">Partie interrompue : chacun garde ses points et réapparaît dès que son téléphone se reconnecte.</p>
@@ -268,6 +281,7 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
 
         {phase === 'reveal' && snapshot?.reveal && (
           <section className="reveal">
+            {snapshot.teams && <TeamScores teams={snapshot.teams} />}
             <ol className="mini-scores">
               {players.slice(0, 5).map((p, i) => {
                 const result = snapshot.reveal!.results[p.id]
@@ -289,19 +303,45 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
         {phase === 'podium' && (
           <section className="podium">
             <h2 className="podium-title">Fin de la séance</h2>
-            <ol className="podium-steps">
-              {players.slice(0, 3).map((p, i) => (
-                <li key={p.id} className={`step step-${i + 1}`}>
-                  <span className="step-name">{p.name}</span>
-                  <span className="step-score">{p.score} pts</span>
-                  <span className="step-block">{i + 1}</span>
-                </li>
-              ))}
-            </ol>
-            {players.length > 3 && (
-              <ol className="mini-scores" start={4}>
-                {players.slice(3).map((p) => <li key={p.id}><span>{p.name}</span><span /><strong>{p.score}</strong></li>)}
-              </ol>
+            {snapshot?.teams ? (
+              <>
+                {/* En équipes, le podium est celui des équipes ; le classement individuel suit. */}
+                <ol className="podium-steps">
+                  {snapshot.teams.filter((t) => t.members > 0).slice(0, 3).map((team, i) => (
+                    <li key={team.id} className={`step step-${i + 1} team-${team.id}`}>
+                      <span className="step-name">{team.name}</span>
+                      <span className="step-score">{team.score} pts de moyenne</span>
+                      <span className="step-block">{i + 1}</span>
+                    </li>
+                  ))}
+                </ol>
+                <ol className="mini-scores">
+                  {players.map((p) => (
+                    <li key={p.id}>
+                      <span>{p.name}</span>
+                      <span className={`team-tag team-${p.team}`}>{p.team != null ? TEAM_NAMES[p.team] : ''}</span>
+                      <strong>{p.score}</strong>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            ) : (
+              <>
+                <ol className="podium-steps">
+                  {players.slice(0, 3).map((p, i) => (
+                    <li key={p.id} className={`step step-${i + 1}`}>
+                      <span className="step-name">{p.name}</span>
+                      <span className="step-score">{p.score} pts</span>
+                      <span className="step-block">{i + 1}</span>
+                    </li>
+                  ))}
+                </ol>
+                {players.length > 3 && (
+                  <ol className="mini-scores" start={4}>
+                    {players.slice(3).map((p) => <li key={p.id}><span>{p.name}</span><span /><strong>{p.score}</strong></li>)}
+                  </ol>
+                )}
+              </>
             )}
             <GameHighlights stats={snapshot?.stats ?? null} />
             <div className="row">
