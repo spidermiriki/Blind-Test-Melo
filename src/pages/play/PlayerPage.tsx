@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { RealtimeChannel } from '@supabase/supabase-js'
+import { DonateLink } from '../../components/DonateLink'
 import { FilmGrain } from '../../components/FilmGrain'
 import { FinalBadge, GameHighlights, streakText } from '../../components/GameHighlights'
 import { Icon } from '../../components/Icon'
@@ -345,6 +346,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
               </ol>
               <GameHighlights stats={snapshot.stats} compact />
               {teamPicker}
+              <p className="donate-row"><DonateLink /></p>
             </section>
           )}
         </>

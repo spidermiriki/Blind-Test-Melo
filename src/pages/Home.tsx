@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CinemaCurtain } from '../components/CinemaCurtain'
+import { DonateLink } from '../components/DonateLink'
 import { FilmGrain } from '../components/FilmGrain'
 import { Icon } from '../components/Icon'
 import { Marquee } from '../components/Marquee'
@@ -56,6 +57,7 @@ export function Home() {
         </form>
       </section>
 
+      <DonateLink />
       <Link to="/admin" className="footer-link">Espace admin</Link>
     </main>
   )
