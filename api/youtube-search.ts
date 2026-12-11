@@ -23,8 +23,9 @@ function json(body: unknown, status = 200): Response {
 }
 
 /** Message lisible pour un refus de YouTube, d'après la raison qu'il renvoie. */
-function searchError(status: number, reason: string): string {
-  if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded') return 'Quota YouTube du jour atteint, réessaie demain (remise à zéro vers 9 h).'
+function searchError(status: number, reason: string, message: string): string {
+  // Le plafond quotidien de recherches arrive en 429 « … Search Queries per day », pas en 403.
+  if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded' || /per day/i.test(message)) return 'Quota YouTube du jour atteint, réessaie demain (remise à zéro vers 9 h).'
   if (reason === 'rateLimitExceeded' || reason === 'userRateLimitExceeded' || status === 429) return 'Trop de recherches d’un coup, patiente une minute.'
   if (reason === 'keyInvalid' || (reason === 'badRequest' && status === 400)) return 'La clé YouTube est refusée : vérifie YOUTUBE_API_KEY dans Vercel.'
   if (reason === 'accessNotConfigured' || reason === 'forbidden') return 'La clé YouTube n’a pas accès à YouTube Data API v3 : vérifie ses restrictions dans Google Cloud.'
@@ -64,7 +65,7 @@ export async function GET(request: Request): Promise<Response> {
     const failure = (await found.json().catch(() => ({}))) as { error?: { errors?: { reason?: string }[]; message?: string } }
     const reason = failure.error?.errors?.[0]?.reason ?? 'inconnue'
     console.error(`Recherche YouTube refusée (${found.status}, ${reason}) : ${failure.error?.message ?? ''}`)
-    return json({ error: searchError(found.status, reason) }, 502)
+    return json({ error: searchError(found.status, reason, failure.error?.message ?? '') }, 502)
   }
   const items = ((await found.json()).items ?? []) as {
     id: { videoId: string }
