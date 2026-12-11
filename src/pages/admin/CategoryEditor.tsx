@@ -8,7 +8,7 @@ import { DEFAULT_DURATION, MAX_DURATION, MIN_DURATION, parseAccepted, validateCl
 import { ANSWER_MS } from '../../lib/game'
 import { CATEGORIES, type Category, type Clip, type ClipDraft } from '../../lib/types'
 import { extractYouTubeId, formatTime, looksLikeVideoLink } from '../../lib/youtube'
-import { searchYouTube, type VideoResult } from '../../lib/youtubeSearch'
+import { checkVideos, searchYouTube, type VideoResult } from '../../lib/youtubeSearch'
 
 const NUDGE_SECONDS = 0.5
 
@@ -56,6 +56,9 @@ function Editor({ category }: { category: Category }) {
   // Tous les extraits (toutes catégories), pour signaler les doublons
   const [everyClip, setEveryClip] = useState<ClipSummary[]>([])
 
+  // Vidéos qui ne pourront pas être lues en partie (supprimées, limitées par l'âge…), par identifiant
+  const [problems, setProblems] = useState<Record<string, string | null>>({})
+
   const playerBox = useRef<HTMLDivElement>(null)
   const { player, ready, time, playing, error: playerError } = useYouTubePlayer(playerBox)
   const previewTimer = useRef<ReturnType<typeof setTimeout>>()
@@ -67,10 +70,21 @@ function Editor({ category }: { category: Category }) {
       const [own, all] = await Promise.all([listClips([category]), listAllClipSummaries()])
       setClips(own)
       setEveryClip(all)
+      // Signale les extraits devenus illisibles. Si YouTube ne répond pas, on n'affiche simplement rien.
+      if (own.length > 0) checkVideos(own.map((c) => c.youtube_id)).then((found) => setProblems((p) => ({ ...p, ...found })), () => {})
     } catch (e) {
       setError((e as Error).message)
     }
   }, [category])
+
+  // Vérifie la vidéo choisie dès que le lien est valide.
+  useEffect(() => {
+    if (!videoId || videoId in problems) return
+    let current = true
+    checkVideos([videoId]).then((found) => current && setProblems((p) => ({ ...p, ...found })), () => {})
+    return () => { current = false }
+  }, [videoId, problems])
+  const videoProblem = videoId ? problems[videoId] ?? null : null
 
   const sameVideo = videoId ? everyClip.filter((c) => c.youtube_id === videoId && c.id !== editingId) : []
   const sameAnswer = answer.trim()
@@ -174,6 +188,10 @@ function Editor({ category }: { category: Category }) {
       setError(invalid)
       return
     }
+    if (videoProblem) {
+      setError(`Cette vidéo ne pourra pas être lue en partie : ${videoProblem} Choisis-en une autre.`)
+      return
+    }
     setSaving(true)
     await run(() => saveClip(draft, editingId ?? undefined))
     setSaving(false)
@@ -232,6 +250,7 @@ function Editor({ category }: { category: Category }) {
             {!videoId && <div className="player-placeholder">Colle un lien YouTube ou fais une recherche pour afficher la vidéo</div>}
           </div>
           {playerError && <p className="notice">{playerError}</p>}
+          {videoProblem && <p className="notice">Illisible en partie : {videoProblem}</p>}
           {sameVideo.length > 0 && (
             <p className="warning">
               Cette vidéo est déjà utilisée :{' '}
@@ -307,6 +326,7 @@ function Editor({ category }: { category: Category }) {
                 <div className="clip-info">
                   <strong>{clip.answer}</strong>
                   <span className="muted">{formatTime(Number(clip.start_seconds))} · {clip.duration_seconds} s</span>
+                  {problems[clip.youtube_id] && <span className="clip-problem">Illisible : {problems[clip.youtube_id]}</span>}
                 </div>
                 <div className="clip-actions">
                   <button className="icon-btn" onClick={() => edit(clip)} aria-label="Modifier"><Icon name="edit" /></button>
