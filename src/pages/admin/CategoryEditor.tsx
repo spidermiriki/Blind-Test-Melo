@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
 import { useYouTubePlayer } from '../../components/useYouTubePlayer'
+import { deleteClip, listClips, saveClip } from '../../lib/clips'
 import { DEFAULT_DURATION, MAX_DURATION, MIN_DURATION, parseAccepted, validateClip } from '../../lib/clipForm'
 import { ANSWER_MS } from '../../lib/game'
-import { deleteClip, getPack, listClips, reorderClips, saveClip, updatePack } from '../../lib/packs'
-import { CATEGORIES, type Category, type Clip, type ClipDraft, type Pack } from '../../lib/types'
+import { CATEGORIES, type Category, type Clip, type ClipDraft } from '../../lib/types'
 import { extractYouTubeId, formatTime } from '../../lib/youtube'
 
 const NUDGE_SECONDS = 0.5
@@ -15,10 +15,26 @@ function formatPrecise(seconds: number) {
   return `${formatTime(seconds)}.${Math.floor((seconds % 1) * 10)}`
 }
 
-export function PackEditor() {
-  const { packId = '' } = useParams()
-  const [pack, setPack] = useState<Pack | null>(null)
-  const [clips, setClips] = useState<Clip[]>([])
+function isCategory(value: string | undefined): value is Category {
+  return !!value && value in CATEGORIES
+}
+
+/** Les extraits d'une catégorie, et le formulaire pour en ajouter. */
+export function CategoryEditor() {
+  const { category: param } = useParams()
+  if (!isCategory(param)) {
+    return (
+      <div className="admin-page stack">
+        <p className="notice">Cette catégorie n’existe pas.</p>
+        <Link to="/admin" className="footer-link"><Icon name="back" /> Toutes les catégories</Link>
+      </div>
+    )
+  }
+  return <Editor category={param} key={param} />
+}
+
+function Editor({ category }: { category: Category }) {
+  const [clips, setClips] = useState<Clip[] | null>(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -27,7 +43,6 @@ export function PackEditor() {
   const [link, setLink] = useState('')
   const [start, setStart] = useState(0)
   const [duration, setDuration] = useState(DEFAULT_DURATION)
-  const [category, setCategory] = useState<Category>('anime')
   const [answer, setAnswer] = useState('')
   const [accepted, setAccepted] = useState('')
 
@@ -38,13 +53,11 @@ export function PackEditor() {
 
   const reload = useCallback(async () => {
     try {
-      const [p, c] = await Promise.all([getPack(packId), listClips(packId)])
-      setPack(p)
-      setClips(c)
+      setClips(await listClips([category]))
     } catch (e) {
       setError((e as Error).message)
     }
-  }, [packId])
+  }, [category])
 
   useEffect(() => { reload() }, [reload])
   useEffect(() => () => clearTimeout(previewTimer.current), [])
@@ -65,12 +78,6 @@ export function PackEditor() {
     } catch (e) {
       setError((e as Error).message)
     }
-  }
-
-  function savePackField(patch: Partial<Pick<Pack, 'title' | 'description' | 'is_published'>>) {
-    if (!pack) return
-    setPack({ ...pack, ...patch })
-    run(() => updatePack(pack.id, patch))
   }
 
   function setStartHere() {
@@ -107,7 +114,6 @@ export function PackEditor() {
     setLink(`https://youtu.be/${clip.youtube_id}`)
     setStart(Number(clip.start_seconds))
     setDuration(clip.duration_seconds)
-    setCategory(clip.category)
     setAnswer(clip.answer)
     setAccepted(clip.accepted_answers.join(', '))
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -129,51 +135,15 @@ export function PackEditor() {
       return
     }
     setSaving(true)
-    await run(() => saveClip(packId, draft, clips, editingId ?? undefined))
+    await run(() => saveClip(draft, editingId ?? undefined))
     setSaving(false)
-    resetForm() // la catégorie et la durée restent, pour enchaîner plus vite
-  }
-
-  function move(index: number, delta: number) {
-    const target = index + delta
-    if (target < 0 || target >= clips.length) return
-    const ordered = [...clips]
-    ;[ordered[index], ordered[target]] = [ordered[target], ordered[index]]
-    setClips(ordered)
-    run(() => reorderClips(ordered))
-  }
-
-  if (!pack) {
-    return <div className="admin-page">{error ? <p className="notice">{error}</p> : <p className="muted">Chargement…</p>}</div>
+    resetForm() // la durée reste, pour enchaîner plus vite
   }
 
   return (
     <div className="admin-page stack">
-      <Link to="/admin" className="footer-link"><Icon name="back" /> Tous les packs</Link>
-
-      <section className="panel panel-wide stack">
-        <div className="row">
-          <input
-            className="input input-title"
-            defaultValue={pack.title}
-            maxLength={80}
-            aria-label="Nom du pack"
-            onBlur={(e) => e.target.value.trim() && e.target.value !== pack.title && savePackField({ title: e.target.value.trim() })}
-          />
-          <button className="btn btn-ghost" onClick={() => savePackField({ is_published: !pack.is_published })}>
-            <Icon name="eye" /> {pack.is_published ? 'Publié' : 'Brouillon'}
-          </button>
-        </div>
-        <textarea
-          className="input"
-          rows={2}
-          defaultValue={pack.description}
-          maxLength={300}
-          placeholder="Description du pack (facultatif)"
-          aria-label="Description du pack"
-          onBlur={(e) => e.target.value !== pack.description && savePackField({ description: e.target.value.trim() })}
-        />
-      </section>
+      <Link to="/admin" className="footer-link"><Icon name="back" /> Toutes les catégories</Link>
+      <h1 className="admin-title">{CATEGORIES[category]} <span className="count">{clips?.length ?? '…'} extrait{(clips?.length ?? 0) > 1 ? 's' : ''}</span></h1>
 
       <div className="editor-grid">
         <form className="panel stack" onSubmit={submit}>
@@ -217,17 +187,6 @@ export function PackEditor() {
             <Icon name="listen" /> {playing ? 'Lecture…' : 'Écouter l’extrait'}
           </button>
 
-          <div className="field">
-            <span>Catégorie</span>
-            <div className="chips">
-              {(Object.keys(CATEGORIES) as Category[]).map((key) => (
-                <button type="button" key={key} className={`chip${category === key ? ' chip-on' : ''}`} onClick={() => setCategory(key)}>
-                  {CATEGORIES[key]}
-                </button>
-              ))}
-            </div>
-          </div>
-
           <label className="field">
             <span>Réponse</span>
             <input className="input" value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={120} placeholder="Ex. L’Attaque des Titans" />
@@ -248,21 +207,18 @@ export function PackEditor() {
         </form>
 
         <section className="panel stack">
-          <h2>Extraits <span className="count">{clips.length}</span></h2>
-          {clips.length === 0 && <p className="muted">Aucun extrait pour l’instant.</p>}
+          <h2>Extraits <span className="count">{clips?.length ?? 0}</span></h2>
+          {clips === null && <p className="muted">Chargement…</p>}
+          {clips?.length === 0 && <p className="muted">Aucun extrait dans cette catégorie pour l’instant.</p>}
           <ol className="clip-list">
-            {clips.map((clip, index) => (
+            {clips?.map((clip) => (
               <li key={clip.id} className={`clip-item${clip.id === editingId ? ' clip-editing' : ''}`}>
                 <img src={`https://i.ytimg.com/vi/${clip.youtube_id}/mqdefault.jpg`} alt="" loading="lazy" />
                 <div className="clip-info">
                   <strong>{clip.answer}</strong>
-                  <span className="muted">
-                    {CATEGORIES[clip.category]} · {formatTime(Number(clip.start_seconds))} · {clip.duration_seconds} s
-                  </span>
+                  <span className="muted">{formatTime(Number(clip.start_seconds))} · {clip.duration_seconds} s</span>
                 </div>
                 <div className="clip-actions">
-                  <button className="icon-btn" onClick={() => move(index, -1)} disabled={index === 0} aria-label="Monter"><Icon name="up" /></button>
-                  <button className="icon-btn" onClick={() => move(index, 1)} disabled={index === clips.length - 1} aria-label="Descendre"><Icon name="down" /></button>
                   <button className="icon-btn" onClick={() => edit(clip)} aria-label="Modifier"><Icon name="edit" /></button>
                   <button
                     className="icon-btn icon-btn-danger"

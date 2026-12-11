@@ -4,8 +4,8 @@ import { ANSWER_MS, revealMs, type Mode } from './game'
 import type { Clip } from './types'
 
 const clip = (id: string, answer: string): Clip => ({
-  id, pack_id: 'p', youtube_id: 'dQw4w9WgXcQ', start_seconds: 10, duration_seconds: 20,
-  category: 'anime', answer, accepted_answers: [], position: 0,
+  id, youtube_id: 'dQw4w9WgXcQ', start_seconds: 10, duration_seconds: 20,
+  category: 'anime', answer, accepted_answers: [],
 })
 
 const CLIPS = [clip('1', 'Naruto'), clip('2', 'One Piece')]
