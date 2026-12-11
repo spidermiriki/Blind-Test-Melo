@@ -1140,6 +1140,7 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
 /* Série de bonnes réponses */
 .verdict .streak { display: block; margin-top: 4px; font-size: 0.85rem; color: var(--gold); letter-spacing: 1px; }
 .mini-scores .streak { color: var(--gold); font-weight: 600; }
+.verdict .tries-left { display: block; margin-top: 4px; font-size: 0.85rem; font-weight: 400; color: var(--muted); }
 
 /* Faits marquants au podium */
 .highlights { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; width: 100%; max-width: 900px; }
