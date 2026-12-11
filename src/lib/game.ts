@@ -20,6 +20,19 @@ export interface PlayerScore {
   name: string
   score: number
   online: boolean
+  team?: number | null     // en mode équipes : indice dans TEAM_NAMES
+}
+
+/** Les équipes possibles, dans l'ordre (chacune a sa couleur à l'écran). */
+export const TEAM_NAMES = ['Velours', 'Laiton', 'Émeraude', 'Saphir'] as const
+export const MIN_TEAMS = 2
+export const MAX_TEAMS = TEAM_NAMES.length
+
+export interface TeamScore {
+  id: number
+  name: string
+  score: number            // moyenne des points de ses membres
+  members: number
 }
 
 export interface QuestionInfo {
@@ -67,6 +80,8 @@ export interface Snapshot {
   answered: string[]       // joueurs qui ont déjà répondu (bonne réponse en saisie)
   countdown: number | null
   stats: GameStats | null  // au podium seulement
+  teams: TeamScore[] | null // null en chacun pour soi
+  teamsOpen: boolean       // les joueurs peuvent changer d'équipe (entre deux parties)
 }
 
 export const MAX_ROUNDS = 30
@@ -155,6 +170,37 @@ export function gameStats(played: PlayedRound[], players: { id: string; name: st
 
   // Un seul extrait joué : rien de « plus dur » à comparer.
   return { fastest, bestStreak, hardest: played.length > 1 ? hardest : null }
+}
+
+/**
+ * Score des équipes : la moyenne des points de leurs membres, pour qu'une équipe
+ * plus nombreuse ne soit pas avantagée. Classées de la meilleure à la moins bonne,
+ * les équipes vides en dernier.
+ */
+export function teamScores(players: PlayerScore[], teamCount: number): TeamScore[] {
+  return TEAM_NAMES.slice(0, teamCount)
+    .map((name, id) => {
+      const members = players.filter((p) => p.team === id)
+      const total = members.reduce((sum, p) => sum + p.score, 0)
+      return { id, name, score: members.length ? Math.round(total / members.length) : 0, members: members.length }
+    })
+    .sort((a, b) => Number(b.members > 0) - Number(a.members > 0) || b.score - a.score || a.id - b.id)
+}
+
+/** L'équipe la moins nombreuse (la première en cas d'égalité), pour placer un nouveau venu. */
+export function smallestTeam(players: PlayerScore[], teamCount: number): number {
+  const sizes = Array.from({ length: teamCount }, (_, id) => players.filter((p) => p.team === id).length)
+  return sizes.indexOf(Math.min(...sizes))
+}
+
+/** Répartit les joueurs au hasard en équipes de tailles égales (à un joueur près). */
+export function shuffleIntoTeams(ids: string[], teamCount: number, random: () => number = Math.random): Map<string, number> {
+  const shuffled = [...ids]
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+  }
+  return new Map(shuffled.map((id, i) => [id, i % teamCount]))
 }
 
 /** Classement : meilleur score d'abord, puis par ordre alphabétique. */

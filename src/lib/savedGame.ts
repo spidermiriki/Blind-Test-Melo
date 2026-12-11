@@ -10,7 +10,7 @@ export const SAVED_GAME_MS = 3 * 60 * 60 * 1000 // au-delà, la soirée est sûr
 
 export interface SavedGame extends GameState {
   code: string
-  setup: { clips: Clip[]; mode: Mode; rounds: number }
+  setup: { clips: Clip[]; mode: Mode; rounds: number; teams?: number }
   savedAt: number
 }
 

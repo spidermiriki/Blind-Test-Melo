@@ -4,7 +4,7 @@
    et prévient quand son état change. */
 
 import {
-  ANSWER_MS, buildRounds, gameStats, revealMs, scoreAnswer,
+  ANSWER_MS, buildRounds, gameStats, revealMs, scoreAnswer, shuffleIntoTeams, smallestTeam, teamScores,
   type Mode, type Phase, type PlayedRound, type PlayerScore, type RevealInfo, type Round, type RoundResult, type Snapshot,
 } from './game'
 import { FINAL_MULTIPLIER, isFinalRound, streakBonus } from './scoring'
@@ -33,7 +33,7 @@ export interface Feedback extends RoundResult {
 
 /** Ce qu'il faut garder d'une partie en cours pour la reprendre après une interruption. */
 export interface GameState {
-  players: { id: string; name: string; score: number; streak?: number }[]
+  players: { id: string; name: string; score: number; streak?: number; team?: number | null }[]
   rounds: { clipId: string; options: string[] | null }[]
   resumeAt: number // indice de la manche à rejouer
   played?: PlayedRound[]
@@ -60,7 +60,8 @@ export class HostGame {
 
   constructor(
     private readonly clips: Clip[],
-    private settings: { mode: Mode; rounds: number; history?: PlayHistory },
+    /** `teams` : nombre d'équipes, 0 pour chacun pour soi. */
+    private settings: { mode: Mode; rounds: number; teams?: number; history?: PlayHistory },
     private readonly media: Media,
     private readonly onChange: () => void,
     private readonly onFeedback: (feedback: Feedback) => void,
@@ -71,10 +72,39 @@ export class HostGame {
     return this.rounds[this.index] ?? null
   }
 
-  /** Un joueur arrive, ou revient après une coupure : il garde son score. */
+  get teamCount(): number {
+    return this.settings.teams ?? 0
+  }
+
+  /**
+   * Un joueur arrive, ou revient après une coupure : il garde son score et son équipe.
+   * En mode équipes, un nouveau venu rejoint l'équipe la moins nombreuse (il peut en changer en salle d'attente).
+   */
   join(id: string, name: string) {
     const existing = this.players.get(id)
-    this.players.set(id, { id, name, score: existing?.score ?? 0, online: true })
+    const team = this.teamCount ? existing?.team ?? smallestTeam([...this.players.values()], this.teamCount) : null
+    this.players.set(id, { id, name, score: existing?.score ?? 0, online: true, team })
+    this.onChange()
+  }
+
+  /** Vrai entre deux parties : on peut alors changer d'équipe (pas pendant une partie, même en pause). */
+  get teamsOpen(): boolean {
+    return this.teamCount > 0 && this.pendingResume === null && (this.phase === 'lobby' || this.phase === 'podium')
+  }
+
+  /** Un joueur choisit son équipe. */
+  setTeam(id: string, team: number) {
+    const player = this.players.get(id)
+    if (!player || !this.teamsOpen || !Number.isInteger(team) || team < 0 || team >= this.teamCount) return
+    player.team = team
+    this.onChange()
+  }
+
+  /** Mélange les joueurs connectés en équipes de tailles égales. */
+  shuffleTeams() {
+    if (!this.teamsOpen) return
+    const online = [...this.players.values()].filter((p) => p.online).map((p) => p.id)
+    for (const [id, team] of shuffleIntoTeams(online, this.teamCount)) this.players.get(id)!.team = team
     this.onChange()
   }
 
@@ -116,8 +146,8 @@ export class HostGame {
 
     const replaying = this.pendingResume === null && resumeAt === this.index
     return {
-      players: [...this.players.values()].map(({ id, name, score }) => ({
-        id, name, score: replaying ? this.scoresAtRoundStart.get(id) ?? 0 : score, streak: this.streaks.get(id) ?? 0,
+      players: [...this.players.values()].map(({ id, name, score, team }) => ({
+        id, name, score: replaying ? this.scoresAtRoundStart.get(id) ?? 0 : score, streak: this.streaks.get(id) ?? 0, team,
       })),
       rounds: this.rounds.map((r) => ({ clipId: r.clip.id, options: r.options })),
       resumeAt,
@@ -132,8 +162,8 @@ export class HostGame {
     // Un extrait supprimé entre-temps est simplement retiré, sans décaler la reprise.
     const resumeAt = rounds.slice(0, state.resumeAt).filter((r) => r.clip).length
     this.rounds = rounds.filter((r): r is Round => r.clip !== undefined)
-    for (const { id, name, score, streak = 0 } of state.players) {
-      this.players.set(id, { id, name, score, online: false })
+    for (const { id, name, score, streak = 0, team = null } of state.players) {
+      this.players.set(id, { id, name, score, online: false, team })
       this.streaks.set(id, streak)
     }
     this.played = state.played ?? []
@@ -217,6 +247,8 @@ export class HostGame {
           }
         : null,
       stats: this.phase === 'podium' ? gameStats(this.played, [...this.players.values()]) : null,
+      teams: this.teamCount ? teamScores([...this.players.values()], this.teamCount) : null,
+      teamsOpen: this.teamsOpen,
     }
   }
 

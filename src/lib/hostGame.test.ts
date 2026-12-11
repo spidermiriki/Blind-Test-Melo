@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { COUNTDOWN_SECONDS, HostGame, type Feedback, type Media } from './hostGame'
-import { ANSWER_MS, revealMs, type Mode } from './game'
+import { ANSWER_MS, revealMs, teamScores, type Mode } from './game'
 import type { Clip } from './types'
 
 const clip = (id: string, answer: string): Clip => ({
@@ -231,6 +231,49 @@ describe('déroulement d’une partie', () => {
     await toQuestion()
     game.answer('a', 2, game.round!.options!.find((o) => o !== game.round!.clip.answer)!)
     expect(feedback.at(-1)).toMatchObject({ correct: false, points: 0, streak: 0 })
+  })
+
+  it('en équipes, chacun rejoint la moins nombreuse, peut en changer entre deux parties, et l’équipe a la moyenne', async () => {
+    const media: Media = { play: async () => true, reveal() {}, stop() {} }
+    const game = new HostGame(CLIPS, { mode: 'saisie', rounds: 2, teams: 2 }, media, () => {}, () => {}, () => Date.now())
+    game.join('a', 'Alice')
+    game.join('b', 'Bob')
+    game.join('c', 'Chloé')
+    expect([...game.players.values()].map((p) => p.team)).toEqual([0, 1, 0])
+
+    game.setTeam('c', 1)
+    expect(game.players.get('c')?.team).toBe(1)
+    game.setTeam('c', 7) // équipe qui n'existe pas : ignoré
+    expect(game.players.get('c')?.team).toBe(1)
+
+    game.start()
+    game.setTeam('a', 1) // en pleine partie : ignoré
+    expect(game.players.get('a')?.team).toBe(0)
+
+    await toQuestion()
+    game.answer('a', 1, game.round!.clip.answer) // 1000 pour Velours (seule)
+    game.answer('b', 1, game.round!.clip.answer) // 1000 pour Bob, 0 pour Chloé : Laiton fait 500 de moyenne
+    expect(game.snapshot().teams).toEqual([
+      { id: 0, name: 'Velours', score: 1000, members: 1 },
+      { id: 1, name: 'Laiton', score: 500, members: 2 },
+    ])
+  })
+
+  it('classe les équipes vides en dernier', () => {
+    const players = [
+      { id: 'a', name: 'A', score: 0, online: true, team: 1 },
+      { id: 'b', name: 'B', score: 400, online: true, team: 2 },
+    ]
+    expect(teamScores(players, 3).map((t) => t.name)).toEqual(['Émeraude', 'Laiton', 'Velours'])
+  })
+
+  it('mélange les équipes en parts égales', () => {
+    const media: Media = { play: async () => true, reveal() {}, stop() {} }
+    const game = new HostGame(CLIPS, { mode: 'qcm', rounds: 2, teams: 3 }, media, () => {}, () => {}, () => Date.now())
+    for (const id of 'abcdefg') game.join(id, id)
+    game.shuffleTeams()
+    const sizes = [0, 1, 2].map((t) => [...game.players.values()].filter((p) => p.team === t).length).sort()
+    expect(sizes).toEqual([2, 2, 3])
   })
 
   it('l’hôte peut passer à la suite à tout moment', async () => {
