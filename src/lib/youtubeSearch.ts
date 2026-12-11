@@ -1,3 +1,4 @@
+import { cachedSearch, rememberSearch } from './searchCache'
 import { supabase } from './supabase'
 
 export interface VideoResult {
@@ -8,8 +9,14 @@ export interface VideoResult {
   durationSeconds: number
 }
 
-/** Recherche YouTube via la fonction serveur (qui garde la clé d'API secrète). Réservé aux admins. */
+/**
+ * Recherche YouTube via la fonction serveur (qui garde la clé d'API secrète). Réservé aux admins.
+ * Une recherche déjà faite est resservie depuis le navigateur, sans toucher au quota.
+ */
 export async function searchYouTube(query: string): Promise<VideoResult[]> {
+  const cached = cachedSearch(query)
+  if (cached) return cached
+
   const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } }
   const token = data.session?.access_token
   if (!token) throw new Error('Connecte-toi pour utiliser la recherche.')
@@ -19,5 +26,7 @@ export async function searchYouTube(query: string): Promise<VideoResult[]> {
   })
   const body = (await response.json().catch(() => ({}))) as { results?: VideoResult[]; error?: string }
   if (!response.ok) throw new Error(body.error ?? 'La recherche YouTube a échoué.')
-  return body.results ?? []
+  const results = body.results ?? []
+  rememberSearch(query, results)
+  return results
 }
