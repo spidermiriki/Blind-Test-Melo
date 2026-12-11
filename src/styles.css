@@ -977,3 +977,38 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
 
 @keyframes hurry-pop { from { transform: scale(1.5); opacity: 0.3; } }
 @keyframes hurry-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+
+/* --- Amorce de film avant chaque extrait ----------------------------------------- */
+
+@property --sweep {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.countdown { position: relative; isolation: isolate; overflow: hidden; }
+
+/* Le balayage circulaire des vieilles amorces, un tour par seconde */
+.countdown::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50%;
+  background: conic-gradient(rgba(246, 234, 210, 0.22) var(--sweep), transparent var(--sweep));
+  animation: leader-sweep 1s linear forwards;
+}
+
+/* Léger scintillement de la projection */
+.countdown::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(255, 245, 220, 0.06);
+  animation: projector-flicker 0.12s steps(2) infinite;
+  pointer-events: none;
+}
+
+@keyframes leader-sweep { to { --sweep: 360deg; } }
+@keyframes projector-flicker { 50% { opacity: 0; } }

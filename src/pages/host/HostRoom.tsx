@@ -5,9 +5,9 @@ import { FilmGrain } from '../../components/FilmGrain'
 import { Icon } from '../../components/Icon'
 import { QrCode } from '../../components/QrCode'
 import { useYouTubePlayer } from '../../components/useYouTubePlayer'
-import { beep, unlockAudio } from '../../lib/beep'
+import { beep, projector, unlockAudio } from '../../lib/sounds'
 import { ranking } from '../../lib/game'
-import { HostGame, type Media } from '../../lib/hostGame'
+import { COUNTDOWN_SECONDS, HostGame, type Media } from '../../lib/hostGame'
 import { HOST_KEY, openRoomChannel, presentKeys, send, type PlayerEvents } from '../../lib/realtime'
 import { cleanName, generateRoomCode, joinUrl } from '../../lib/room'
 import { CATEGORIES } from '../../lib/types'
@@ -121,6 +121,13 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
   useEffect(() => {
     if (secondsLeft !== null && secondsLeft >= 1 && secondsLeft <= 3) beep(secondsLeft === 1)
   }, [secondsLeft])
+
+  // Cliquetis du projecteur pendant le compte à rebours avant chaque extrait.
+  const roundIndex = game?.index ?? -1
+  useEffect(() => {
+    if (phase !== 'countdown') return
+    return projector(COUNTDOWN_SECONDS)
+  }, [phase, roundIndex])
 
   function start() {
     unlockAudio()
