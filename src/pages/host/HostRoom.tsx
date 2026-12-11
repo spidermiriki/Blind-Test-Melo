@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { CinemaCurtain } from '../../components/CinemaCurtain'
 import { FilmGrain } from '../../components/FilmGrain'
+import { FinalBadge, GameHighlights, streakText } from '../../components/GameHighlights'
 import { Icon } from '../../components/Icon'
 import { QrCode } from '../../components/QrCode'
 import { useYouTubePlayer } from '../../components/useYouTubePlayer'
@@ -243,6 +244,7 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
           <div className="countdown-wrap">
             {/* La catégorie est annoncée avant même que le son démarre. */}
             {snapshot?.question && <p className="category-question">{CATEGORY_QUESTIONS[snapshot.question.category]}</p>}
+            {snapshot?.question?.final && <FinalBadge />}
             <div className="countdown" key={snapshot?.countdown}>
               {snapshot?.countdown ? snapshot.countdown : <span className="countdown-loading">Silence, ça tourne…</span>}
             </div>
@@ -252,6 +254,7 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
         {phase === 'question' && snapshot?.question && round && (
           <section className="question">
             <p className="category-question">{CATEGORY_QUESTIONS[snapshot.question.category]}</p>
+            {snapshot.question.final && <FinalBadge />}
             <div className={`big-timer${secondsLeft !== null && secondsLeft <= 3 ? ' big-timer-hurry' : ''}`} key={secondsLeft}>{secondsLeft}</div>
             <div className="timer-bar"><span style={{ width: `${(snapshot.question.remainingMs / snapshot.question.durationMs) * 100}%` }} /></div>
             <p className="answered-count">{snapshot.answered.length} / {online.length} {setup.mode === 'qcm' ? 'ont répondu' : 'ont trouvé'}</p>
@@ -271,7 +274,10 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
                 return (
                   <li key={p.id} className={result?.correct ? 'found' : ''} style={{ animationDelay: `${3.6 + i * 0.12}s` }}>
                     <span>{p.name}</span>
-                    <span>{result?.correct ? `+${result.points}` : ''}</span>
+                    <span>
+                      {result?.correct ? `+${result.points}` : ''}
+                      {streakText(result) && <small className="streak"> · série de {result!.streak}</small>}
+                    </span>
                     <strong>{p.score}</strong>
                   </li>
                 )
@@ -297,6 +303,7 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
                 {players.slice(3).map((p) => <li key={p.id}><span>{p.name}</span><span /><strong>{p.score}</strong></li>)}
               </ol>
             )}
+            <GameHighlights stats={snapshot?.stats ?? null} />
             <div className="row">
               <button className="btn btn-gold" onClick={start}><Icon name="play" /> Rejouer</button>
               <button className="btn btn-ghost" onClick={() => game?.backToLobby()}>Salle d’attente</button>

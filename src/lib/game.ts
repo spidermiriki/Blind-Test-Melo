@@ -30,12 +30,33 @@ export interface QuestionInfo {
   options: string[] | null
   remainingMs: number      // temps restant au moment de l'envoi
   durationMs: number
+  final: boolean           // dernière manche : points doublés
+}
+
+/** Résultat d'un joueur sur une manche. `bonus` (série) est compris dans `points`. */
+export interface RoundResult {
+  correct: boolean
+  points: number
+  bonus?: number
+  streak?: number          // bonnes réponses d'affilée, celle-ci comprise
 }
 
 export interface RevealInfo {
   index: number
   answer: string
-  results: Record<string, { correct: boolean; points: number }>
+  results: Record<string, RoundResult>
+}
+
+/** Une manche terminée, pour les statistiques de fin de partie. */
+export interface PlayedRound {
+  answer: string
+  results: Record<string, { correct: boolean; ms: number }>
+}
+
+export interface GameStats {
+  fastest: { name: string; ms: number; answer: string } | null
+  bestStreak: { name: string; streak: number } | null
+  hardest: { answer: string; found: number; players: number } | null
 }
 
 export interface Snapshot {
@@ -45,6 +66,7 @@ export interface Snapshot {
   reveal: RevealInfo | null
   answered: string[]       // joueurs qui ont déjà répondu (bonne réponse en saisie)
   countdown: number | null
+  stats: GameStats | null  // au podium seulement
 }
 
 export const MAX_ROUNDS = 30
@@ -101,6 +123,38 @@ export function scoreAnswer(round: Round, value: string, elapsedMs: number): { c
     ? value === round.clip.answer
     : isAnswerCorrect(value, allAnswers(round.clip))
   return { correct, points: correct ? pointsFor(elapsedMs, ANSWER_MS) : 0 }
+}
+
+/**
+ * Les faits marquants de la partie : la réponse la plus rapide, la plus longue série
+ * de bonnes réponses et l'extrait le moins trouvé.
+ */
+export function gameStats(played: PlayedRound[], players: { id: string; name: string }[]): GameStats {
+  let fastest: GameStats['fastest'] = null
+  let hardest: GameStats['hardest'] = null
+  for (const round of played) {
+    let found = 0
+    for (const player of players) {
+      const result = round.results[player.id]
+      if (!result?.correct) continue
+      found++
+      if (!fastest || result.ms < fastest.ms) fastest = { name: player.name, ms: result.ms, answer: round.answer }
+    }
+    if (!hardest || found < hardest.found) hardest = { answer: round.answer, found, players: players.length }
+  }
+
+  let bestStreak: GameStats['bestStreak'] = null
+  for (const player of players) {
+    let current = 0
+    for (const round of played) {
+      current = round.results[player.id]?.correct ? current + 1 : 0
+      // Une série commence à 2 bonnes réponses d'affilée.
+      if (current >= 2 && (!bestStreak || current > bestStreak.streak)) bestStreak = { name: player.name, streak: current }
+    }
+  }
+
+  // Un seul extrait joué : rien de « plus dur » à comparer.
+  return { fastest, bestStreak, hardest: played.length > 1 ? hardest : null }
 }
 
 /** Classement : meilleur score d'abord, puis par ordre alphabétique. */

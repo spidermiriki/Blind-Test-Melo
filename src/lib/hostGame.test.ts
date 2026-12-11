@@ -191,6 +191,48 @@ describe('déroulement d’une partie', () => {
     expect(game.exportState()).toBeNull()
   })
 
+  it('récompense les séries et double la manche finale', async () => {
+    const clips = ['Naruto', 'One Piece', 'Bleach', 'Death Note'].map((a, i) => clip(String(i + 10), a))
+    const feedback: Feedback[] = []
+    const media: Media = { play: async () => true, reveal() {}, stop() {} }
+    const game = new HostGame(clips, { mode: 'saisie', rounds: 4 }, media, () => {}, (f) => feedback.push(f), () => Date.now())
+    game.join('a', 'Alice')
+    game.join('b', 'Bob')
+    game.start()
+
+    const points: number[] = []
+    for (let round = 1; round <= 4; round++) {
+      await toQuestion()
+      expect(game.snapshot().question?.final).toBe(round === 4)
+      game.answer('a', round, game.round!.clip.answer) // Alice répond tout de suite, à chaque fois
+      if (round === 1) game.answer('b', round, game.round!.clip.answer) // Bob seulement à la première
+      points.push(feedback.filter((f) => f.playerId === 'a').at(-1)!.points)
+      game.skip()
+      game.skip()
+    }
+    // 1000, 1000, puis +100 de série à la 3e, et la 4e double tout : (1000 + 200) × 2
+    expect(points).toEqual([1000, 1000, 1100, 2400])
+    expect(feedback.at(-1)).toMatchObject({ streak: 4, bonus: 400 })
+
+    expect(game.snapshot().phase).toBe('podium')
+    expect(game.snapshot().stats).toMatchObject({
+      fastest: { name: 'Alice', ms: 0 },
+      bestStreak: { name: 'Alice', streak: 4 },
+      hardest: { found: 1, players: 2 },
+    })
+  })
+
+  it('une mauvaise réponse casse la série', async () => {
+    const { game, feedback } = setup('qcm')
+    game.start()
+    await toQuestion()
+    game.answer('a', 1, game.round!.clip.answer)
+    game.skip(); game.skip()
+    await toQuestion()
+    game.answer('a', 2, game.round!.options!.find((o) => o !== game.round!.clip.answer)!)
+    expect(feedback.at(-1)).toMatchObject({ correct: false, points: 0, streak: 0 })
+  })
+
   it('l’hôte peut passer à la suite à tout moment', async () => {
     const { game } = setup('saisie')
     game.start()

@@ -3,7 +3,11 @@
    Il ne connaît ni React ni Supabase : il reçoit des réponses, pilote la vidéo
    et prévient quand son état change. */
 
-import { ANSWER_MS, buildRounds, revealMs, scoreAnswer, type Mode, type Phase, type PlayerScore, type RevealInfo, type Round, type Snapshot } from './game'
+import {
+  ANSWER_MS, buildRounds, gameStats, revealMs, scoreAnswer,
+  type Mode, type Phase, type PlayedRound, type PlayerScore, type RevealInfo, type Round, type RoundResult, type Snapshot,
+} from './game'
+import { FINAL_MULTIPLIER, isFinalRound, streakBonus } from './scoring'
 import type { Clip } from './types'
 
 export const COUNTDOWN_SECONDS = 3
@@ -23,17 +27,16 @@ export interface PlayHistory {
   add(clipId: string): void
 }
 
-export interface Feedback {
+export interface Feedback extends RoundResult {
   playerId: string
-  correct: boolean
-  points: number
 }
 
 /** Ce qu'il faut garder d'une partie en cours pour la reprendre après une interruption. */
 export interface GameState {
-  players: { id: string; name: string; score: number }[]
+  players: { id: string; name: string; score: number; streak?: number }[]
   rounds: { clipId: string; options: string[] | null }[]
   resumeAt: number // indice de la manche à rejouer
+  played?: PlayedRound[]
 }
 
 export class HostGame {
@@ -46,10 +49,14 @@ export class HostGame {
   notice = ''
   /** Partie interrompue (rechargement, onglet caché) : manche où elle reprendra. */
   pendingResume: number | null = null
-  private results = new Map<string, { correct: boolean; points: number }>()
+  private results = new Map<string, RoundResult & { ms: number }>()
   private questionStart = 0
   private timers: ReturnType<typeof setTimeout>[] = []
   private scoresAtRoundStart = new Map<string, number>()
+  /** Bonnes réponses d'affilée de chaque joueur, à la fin de la dernière manche jouée. */
+  private streaks = new Map<string, number>()
+  /** Manches terminées, pour les statistiques du podium. */
+  private played: PlayedRound[] = []
 
   constructor(
     private readonly clips: Clip[],
@@ -79,6 +86,8 @@ export class HostGame {
   start() {
     this.clearTimers()
     for (const player of this.players.values()) player.score = 0
+    this.streaks = new Map()
+    this.played = []
     this.rounds = buildRounds(this.clips, this.settings.rounds, this.settings.mode, Math.random, this.settings.history?.played())
     this.index = -1
     this.notice = ''
@@ -108,10 +117,11 @@ export class HostGame {
     const replaying = this.pendingResume === null && resumeAt === this.index
     return {
       players: [...this.players.values()].map(({ id, name, score }) => ({
-        id, name, score: replaying ? this.scoresAtRoundStart.get(id) ?? 0 : score,
+        id, name, score: replaying ? this.scoresAtRoundStart.get(id) ?? 0 : score, streak: this.streaks.get(id) ?? 0,
       })),
       rounds: this.rounds.map((r) => ({ clipId: r.clip.id, options: r.options })),
       resumeAt,
+      played: this.played,
     }
   }
 
@@ -122,7 +132,11 @@ export class HostGame {
     // Un extrait supprimé entre-temps est simplement retiré, sans décaler la reprise.
     const resumeAt = rounds.slice(0, state.resumeAt).filter((r) => r.clip).length
     this.rounds = rounds.filter((r): r is Round => r.clip !== undefined)
-    for (const p of state.players) this.players.set(p.id, { ...p, online: false })
+    for (const { id, name, score, streak = 0 } of state.players) {
+      this.players.set(id, { id, name, score, online: false })
+      this.streaks.set(id, streak)
+    }
+    this.played = state.played ?? []
     this.pendingResume = resumeAt < this.rounds.length ? resumeAt : null
     this.onChange()
   }
@@ -155,10 +169,20 @@ export class HostGame {
     // En QCM, une seule tentative ; en saisie, on peut réessayer jusqu'à trouver.
     if (previous && (round.options || previous.correct)) return
 
-    const result = scoreAnswer(round, value, this.now() - this.questionStart)
-    if (round.options || result.correct) this.results.set(playerId, result)
-    if (result.correct) player.score += result.points
-    this.onFeedback({ playerId, ...result })
+    const ms = this.now() - this.questionStart
+    const base = scoreAnswer(round, value, ms)
+    if (!base.correct && !round.options) {
+      // Raté en saisie : on peut retenter, rien n'est retenu.
+      this.onFeedback({ playerId, ...base })
+      return
+    }
+    const streak = base.correct ? (this.streaks.get(playerId) ?? 0) + 1 : 0
+    const multiplier = this.isFinal() ? FINAL_MULTIPLIER : 1
+    const bonus = streakBonus(streak) * multiplier
+    const result = { correct: base.correct, points: base.correct ? base.points * multiplier + bonus : 0, bonus, streak, ms }
+    this.results.set(playerId, result)
+    player.score += result.points
+    this.onFeedback({ playerId, correct: result.correct, points: result.points, bonus, streak })
     // Pas de révélation anticipée : le chrono va toujours jusqu'au bout, pour le suspense.
     this.onChange()
   }
@@ -189,9 +213,15 @@ export class HostGame {
             options: this.phase === 'question' ? round.options : null,
             durationMs: ANSWER_MS,
             remainingMs: this.phase === 'question' ? this.remainingMs() : ANSWER_MS,
+            final: this.isFinal(),
           }
         : null,
+      stats: this.phase === 'podium' ? gameStats(this.played, [...this.players.values()]) : null,
     }
+  }
+
+  private isFinal(): boolean {
+    return isFinalRound(this.index, this.rounds.length)
   }
 
   remainingMs(): number {
@@ -265,8 +295,14 @@ export class HostGame {
     this.reveal = {
       index: this.index + 1,
       answer: round.clip.answer,
-      results: Object.fromEntries(this.results),
+      results: Object.fromEntries([...this.results].map(([id, { ms: _ms, ...result }]) => [id, result])),
     }
+    // Une manche sans bonne réponse casse la série.
+    for (const id of this.players.keys()) this.streaks.set(id, this.results.get(id)?.correct ? this.results.get(id)!.streak ?? 1 : 0)
+    this.played.push({
+      answer: round.clip.answer,
+      results: Object.fromEntries([...this.results].map(([id, { correct, ms }]) => [id, { correct, ms }])),
+    })
     this.media.reveal(round.clip)
     this.onChange()
     this.later(revealMs(round.clip), () => this.nextRound())
