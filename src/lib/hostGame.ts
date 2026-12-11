@@ -28,8 +28,14 @@ export interface PlayHistory {
   add(clipId: string): void
 }
 
+/** En réponse libre : essais par manche, et délai minimal entre deux essais. */
+export const MAX_TRIES = 6
+export const MIN_TRY_INTERVAL_MS = 800
+
 export interface Feedback extends RoundResult {
   playerId: string
+  triesLeft?: number                         // en réponse libre
+  refused?: 'trop-vite' | 'plus-d-essais'    // essai ignoré, sans être noté
 }
 
 /** Ce qu'il faut garder d'une partie en cours pour la reprendre après une interruption. */
@@ -52,6 +58,8 @@ export class HostGame {
   /** Partie interrompue (rechargement, onglet caché) : manche où elle reprendra. */
   pendingResume: number | null = null
   private results = new Map<string, RoundResult & { ms: number }>()
+  /** Essais de chaque joueur pendant la manche en cours (réponse libre). */
+  private tries = new Map<string, { count: number; last: number }>()
   private questionStart = 0
   private timers: ReturnType<typeof setTimeout>[] = []
   private scoresAtRoundStart = new Map<string, number>()
@@ -221,10 +229,20 @@ export class HostGame {
     if (previous && (round.options || previous.correct)) return
 
     const ms = this.now() - this.questionStart
+    let triesLeft: number | undefined
+    if (!round.options) {
+      // Anti-triche : sans limite, un script pourrait envoyer tous les titres de la base en une seconde.
+      const tries = this.tries.get(playerId) ?? { count: 0, last: -Infinity }
+      if (tries.count >= MAX_TRIES) return this.onFeedback({ playerId, correct: false, points: 0, triesLeft: 0, refused: 'plus-d-essais' })
+      if (ms - tries.last < MIN_TRY_INTERVAL_MS) return this.onFeedback({ playerId, correct: false, points: 0, triesLeft: MAX_TRIES - tries.count, refused: 'trop-vite' })
+      this.tries.set(playerId, { count: tries.count + 1, last: ms })
+      triesLeft = MAX_TRIES - tries.count - 1
+    }
+
     const base = scoreAnswer(round, value, ms)
     if (!base.correct && !round.options) {
       // Raté en saisie : on peut retenter, rien n'est retenu.
-      this.onFeedback({ playerId, ...base })
+      this.onFeedback({ playerId, ...base, triesLeft })
       return
     }
     const streak = base.correct ? (this.streaks.get(playerId) ?? 0) + 1 : 0
@@ -299,6 +317,7 @@ export class HostGame {
     this.clearTimers()
     this.media.stop()
     this.results = new Map()
+    this.tries = new Map()
     this.reveal = null
     this.index++
     this.scoresAtRoundStart = new Map([...this.players.values()].map((p) => [p.id, p.score]))

@@ -6,7 +6,7 @@ import { FinalBadge, GameHighlights, streakText } from '../../components/GameHig
 import { Icon } from '../../components/Icon'
 import { TeamScores, ordinal, teamName } from '../../components/Teams'
 import { ranking, type Snapshot } from '../../lib/game'
-import type { Feedback } from '../../lib/hostGame'
+import { MAX_TRIES, type Feedback } from '../../lib/hostGame'
 import { HOST_KEY, openRoomChannel, presentKeys, send, type HostEvents } from '../../lib/realtime'
 import { cleanName, MAX_NAME_LENGTH, playerIdentity, rememberName } from '../../lib/room'
 import { CATEGORY_QUESTIONS } from '../../lib/types'
@@ -59,6 +59,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [lastTry, setLastTry] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
+  const outOfTries = !!feedback && !feedback.correct && feedback.triesLeft === 0
   const [teamDraft, setTeamDraft] = useState('') // nouveau nom d'équipe en cours de saisie
   const roundIndex = snapshot?.question?.index ?? snapshot?.reveal?.index ?? 0
 
@@ -84,7 +85,8 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
       .on('broadcast', { event: 'feedback' }, ({ payload }: { payload: HostEvents['feedback'] }) => {
         if (payload.playerId !== id) return
         setFeedback(payload)
-        if (!payload.correct) {
+        // Essai trop rapide : ignoré sans être noté, on garde ce qui est tapé pour le renvoyer.
+        if (!payload.correct && payload.refused !== 'trop-vite') {
           // Raté : le champ se vide aussitôt pour retenter sans perdre de temps à effacer.
           setText('')
           inputRef.current?.focus()
@@ -146,7 +148,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
 
   function submitText(event: FormEvent) {
     event.preventDefault()
-    if (!text.trim() || feedback?.correct) return
+    if (!text.trim() || feedback?.correct || outOfTries) return
     setFeedback(null)
     setLastTry(text.trim())
     answer(text.trim())
@@ -280,7 +282,8 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
                 <form className="stack" onSubmit={submitText}>
                   <input
                     ref={inputRef}
-                    className={`input${feedback && !feedback.correct ? ' input-wrong' : ''}`}
+                    className={`input${feedback && !feedback.correct && !feedback.refused ? ' input-wrong' : ''}`}
+                    disabled={outOfTries}
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     placeholder="Titre de l’œuvre"
@@ -293,9 +296,20 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
                     autoFocus
                   />
                   {feedback && !feedback.correct && (
-                    <p className="verdict verdict-ko">« {lastTry} » : raté, réessaie !</p>
+                    <p className="verdict verdict-ko">
+                      {outOfTries
+                        ? `Plus d’essais pour cette manche (${MAX_TRIES} au maximum).`
+                        : feedback.refused === 'trop-vite'
+                          ? 'Doucement : un essai à la fois.'
+                          : `« ${lastTry} » : raté, réessaie !`}
+                      {!outOfTries && feedback.triesLeft !== undefined && (
+                        <small className="tries-left">
+                          {feedback.triesLeft} essai{feedback.triesLeft > 1 ? 's' : ''} restant{feedback.triesLeft > 1 ? 's' : ''}
+                        </small>
+                      )}
+                    </p>
                   )}
-                  <button className="btn btn-gold btn-block" type="submit" disabled={!text.trim()}>Valider</button>
+                  <button className="btn btn-gold btn-block" type="submit" disabled={!text.trim() || outOfTries}>Valider</button>
                 </form>
               )}
             </section>

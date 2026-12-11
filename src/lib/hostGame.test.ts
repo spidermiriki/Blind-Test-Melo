@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { COUNTDOWN_SECONDS, HostGame, type Feedback, type Media } from './hostGame'
+import { COUNTDOWN_SECONDS, HostGame, MAX_TRIES, MIN_TRY_INTERVAL_MS, type Feedback, type Media } from './hostGame'
 import { ANSWER_MS, revealMs, teamScores, type Mode } from './game'
 import type { Clip } from './types'
 
@@ -62,14 +62,15 @@ describe('déroulement d’une partie', () => {
     const answer = game.round!.clip.answer
 
     game.answer('a', 1, 'pas du tout')
-    expect(feedback.at(-1)).toEqual({ playerId: 'a', correct: false, points: 0 })
+    expect(feedback.at(-1)).toEqual({ playerId: 'a', correct: false, points: 0, triesLeft: 5 })
+    await vi.advanceTimersByTimeAsync(MIN_TRY_INTERVAL_MS) // un essai à la fois
     game.answer('a', 1, answer)
-    expect(feedback.at(-1)).toMatchObject({ playerId: 'a', correct: true, points: 1000 })
+    expect(feedback.at(-1)).toMatchObject({ playerId: 'a', correct: true, points: 944 }) // trouvé en 0,8 s
 
-    await vi.advanceTimersByTimeAsync(ANSWER_MS / 2)
+    await vi.advanceTimersByTimeAsync(ANSWER_MS / 2 - MIN_TRY_INTERVAL_MS)
     game.answer('b', 1, answer.toLowerCase())
     expect(feedback.at(-1)).toMatchObject({ playerId: 'b', correct: true, points: 650 })
-    expect(game.players.get('a')?.score).toBe(1000)
+    expect(game.players.get('a')?.score).toBe(944)
 
     // Tout le monde a trouvé, mais le chrono va jusqu'au bout pour le suspense.
     expect(game.snapshot().phase).toBe('question')
@@ -295,6 +296,36 @@ describe('déroulement d’une partie', () => {
     game.shuffleTeams()
     const sizes = [0, 1, 2].map((t) => [...game.players.values()].filter((p) => p.team === t).length).sort()
     expect(sizes).toEqual([2, 2, 3])
+  })
+
+  it('en saisie, limite les essais : un à la fois et 6 par manche', async () => {
+    const { game, feedback } = setup('saisie')
+    game.start()
+    await toQuestion()
+    const answer = game.round!.clip.answer
+
+    game.answer('a', 1, 'raté 1')
+    expect(feedback.at(-1)).toMatchObject({ correct: false, triesLeft: 5 })
+    game.answer('a', 1, answer) // aussitôt après : ignoré, même juste
+    expect(feedback.at(-1)).toMatchObject({ correct: false, points: 0, refused: 'trop-vite' })
+
+    for (let i = 2; i <= MAX_TRIES; i++) {
+      await vi.advanceTimersByTimeAsync(MIN_TRY_INTERVAL_MS)
+      game.answer('a', 1, `raté ${i}`)
+    }
+    expect(feedback.at(-1)).toMatchObject({ correct: false, triesLeft: 0 })
+    await vi.advanceTimersByTimeAsync(MIN_TRY_INTERVAL_MS)
+    game.answer('a', 1, answer) // 7e essai : refusé
+    expect(feedback.at(-1)).toMatchObject({ refused: 'plus-d-essais' })
+    expect(game.players.get('a')?.score).toBe(0)
+
+    // Les autres joueurs ne sont pas concernés, et tout repart à zéro à la manche suivante.
+    game.answer('b', 1, answer)
+    expect(feedback.at(-1)).toMatchObject({ playerId: 'b', correct: true })
+    game.skip(); game.skip()
+    await toQuestion()
+    game.answer('a', 2, game.round!.clip.answer)
+    expect(feedback.at(-1)).toMatchObject({ playerId: 'a', correct: true })
   })
 
   it('l’hôte peut passer à la suite à tout moment', async () => {
