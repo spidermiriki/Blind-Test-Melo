@@ -132,6 +132,65 @@ describe('déroulement d’une partie', () => {
     expect(game.index).toBe(1)
   })
 
+  it('reprend une partie interrompue en rejouant la manche en cours, scores d’avant compris', async () => {
+    const { game } = setup('saisie')
+    game.start()
+    await toQuestion()
+    game.answer('a', 1, game.round!.clip.answer)
+    expect(game.players.get('a')?.score).toBe(1000)
+
+    // L'écran de la salle se recharge en pleine manche 1.
+    const state = game.exportState()!
+    expect(state.resumeAt).toBe(0)
+    expect(state.players.find((p) => p.id === 'a')?.score).toBe(0) // ses points de la manche rejouée ne comptent pas
+
+    const { game: reloaded } = setup('saisie')
+    reloaded.restore(state)
+    expect(reloaded.snapshot().phase).toBe('lobby')
+    expect(reloaded.pendingResume).toBe(0)
+    expect(reloaded.exportState()).toEqual(state) // tant qu'on n'a pas repris, la sauvegarde reste la même
+    reloaded.resume()
+    await toQuestion()
+    expect(reloaded.snapshot().question?.index).toBe(1)
+    expect(reloaded.round!.clip.id).toBe(game.round!.clip.id)
+  })
+
+  it('après une révélation, reprend à la manche suivante en gardant les points', async () => {
+    const { game } = setup('saisie')
+    game.start()
+    await toQuestion()
+    game.answer('a', 1, game.round!.clip.answer)
+    game.skip()
+    expect(game.exportState()).toMatchObject({ resumeAt: 1 })
+    expect(game.exportState()!.players.find((p) => p.id === 'a')?.score).toBe(1000)
+  })
+
+  it('se met en pause quand l’écran de la salle est quitté', async () => {
+    const { game, media } = setup('saisie')
+    game.start()
+    await toQuestion()
+    game.suspend()
+    expect(game.snapshot().phase).toBe('lobby')
+    expect(game.pendingResume).toBe(0)
+    expect(media.stop).toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(60000) // plus rien ne bouge pendant la pause
+    expect(game.snapshot().phase).toBe('lobby')
+    game.resume()
+    expect(game.snapshot().phase).toBe('countdown')
+    expect(game.index).toBe(0)
+  })
+
+  it('rien à sauvegarder avant le début ni après le podium', async () => {
+    const { game } = setup('saisie')
+    expect(game.exportState()).toBeNull()
+    game.start()
+    game.skip()
+    await toQuestion(); game.skip(); game.skip()
+    await toQuestion(); game.skip(); game.skip()
+    expect(game.snapshot().phase).toBe('podium')
+    expect(game.exportState()).toBeNull()
+  })
+
   it('l’hôte peut passer à la suite à tout moment', async () => {
     const { game } = setup('saisie')
     game.start()

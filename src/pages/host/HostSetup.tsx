@@ -6,6 +6,7 @@ import { Icon } from '../../components/Icon'
 import { countByCategory, listClips } from '../../lib/clips'
 import { MAX_ROUNDS, type Mode } from '../../lib/game'
 import { forgetPlayed, recentlyPlayed } from '../../lib/history'
+import type { SavedGame } from '../../lib/savedGame'
 import { ALL_CATEGORIES, CATEGORIES, type Category, type Clip } from '../../lib/types'
 
 export interface GameSetup {
@@ -16,8 +17,15 @@ export interface GameSetup {
 
 const DEFAULT_ROUNDS = 10
 
+interface Props {
+  saved: SavedGame | null
+  onResume: () => void
+  onForget: () => void
+  onReady: (setup: GameSetup) => void
+}
+
 /** Réglages de la partie : catégories (une ou plusieurs), mode de réponse et nombre de manches. */
-export function HostSetup({ onReady }: { onReady: (setup: GameSetup) => void }) {
+export function HostSetup({ saved, onResume, onForget, onReady }: Props) {
   const [counts, setCounts] = useState<Partial<Record<Category, number>> | null>(null)
   const [selected, setSelected] = useState<Set<Category>>(new Set())
   const [mode, setMode] = useState<Mode>('qcm')
@@ -65,6 +73,19 @@ export function HostSetup({ onReady }: { onReady: (setup: GameSetup) => void }) 
 
       <section className="panel panel-setup stack">
         <h2>Préparer la séance</h2>
+
+        {saved && (
+          <div className="resume-box stack">
+            <p>
+              <strong>Une séance a été interrompue</strong> : salle {saved.code}, manche {saved.resumeAt + 1} / {saved.rounds.length},{' '}
+              {saved.players.length} joueur{saved.players.length > 1 ? 's' : ''}.
+            </p>
+            <div className="row">
+              <button type="button" className="btn btn-gold" onClick={onResume}><Icon name="play" /> Reprendre la séance</button>
+              <button type="button" className="btn btn-ghost" onClick={onForget}>L’oublier</button>
+            </div>
+          </div>
+        )}
 
         <div className="field">
           <div className="row row-between">

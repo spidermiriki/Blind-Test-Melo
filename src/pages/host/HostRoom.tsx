@@ -11,6 +11,7 @@ import { markPlayed, recentlyPlayed } from '../../lib/history'
 import { COUNTDOWN_SECONDS, HostGame, type Media } from '../../lib/hostGame'
 import { HOST_KEY, openRoomChannel, presentKeys, send, type PlayerEvents } from '../../lib/realtime'
 import { cleanName, generateRoomCode, joinUrl } from '../../lib/room'
+import { forgetSavedGame, saveGame, type SavedGame } from '../../lib/savedGame'
 import { CATEGORY_QUESTIONS } from '../../lib/types'
 import type { GameSetup } from './HostSetup'
 
@@ -20,9 +21,12 @@ const SCREEN_PLAYER_VARS = { controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** L'écran de la salle pendant une partie : salle d'attente, manches, révélations, podium. */
-export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => void }) {
-  const code = useMemo(() => generateRoomCode(), [])
+/**
+ * L'écran de la salle pendant une partie : salle d'attente, manches, révélations, podium.
+ * Avec `resume`, rouvre la même salle et reprend une partie interrompue.
+ */
+export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?: SavedGame; onExit: () => void }) {
+  const code = useMemo(() => resume?.code ?? generateRoomCode(), [resume])
   const playerBox = useRef<HTMLDivElement>(null)
   // Sur l'écran de la salle, la vidéo est projetée « nue » : ni boutons ni titre YouTube.
   const { player, ready } = useYouTubePlayer(playerBox, SCREEN_PLAYER_VARS)
@@ -63,10 +67,17 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
       return
     }
     channelRef.current = channel
+    let subscribed = false
 
     const broadcast = () => {
       const game = gameRef.current
-      if (game) send(channel, 'snapshot', { snapshot: game.snapshot(), notice: game.notice })
+      if (game && subscribed) send(channel, 'snapshot', { snapshot: game.snapshot(), notice: game.notice })
+    }
+    // Chaque changement est sauvegardé, pour pouvoir reprendre la partie si la page se recharge.
+    const persist = () => {
+      const state = gameRef.current?.exportState()
+      if (state) saveGame({ code, setup: { clips: setup.clips, mode: setup.mode, rounds: setup.rounds }, ...state })
+      else forgetSavedGame()
     }
     const game = new HostGame(
       setup.clips,
@@ -75,10 +86,18 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
       () => {
         setVersion((v) => v + 1)
         broadcast()
+        persist()
       },
       (feedback) => send(channel, 'feedback', feedback),
     )
     gameRef.current = game
+    if (resume) game.restore(resume)
+
+    // Onglet caché ou fenêtre réduite : le navigateur ralentit les chronos, on met la séance en pause.
+    const onVisibility = () => {
+      if (document.hidden) game.suspend()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
 
     channel
       .on('broadcast', { event: 'hello' }, ({ payload }: { payload: PlayerEvents['hello'] }) => {
@@ -95,6 +114,7 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
       })
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
+          subscribed = true
           channel.track({ role: 'host' })
           broadcast()
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
@@ -103,10 +123,11 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
       })
 
     return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
       game.destroy()
       channel.unsubscribe()
     }
-  }, [code, setup, media])
+  }, [code, setup, resume, media])
 
   // Le chrono à l'écran se met à jour pendant les manches.
   const game = gameRef.current
@@ -136,6 +157,13 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
     unlockAudio()
     game?.start()
   }
+
+  function resumeGame() {
+    unlockAudio()
+    game?.resume()
+  }
+
+  const pendingResume = game?.pendingResume ?? null
 
   const players = snapshot ? ranking(snapshot.players) : []
   const online = players.filter((p) => p.online)
@@ -193,9 +221,19 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
               <ul className="player-chips">
                 {online.map((p) => <li key={p.id}>{p.name}</li>)}
               </ul>
-              <button className="btn btn-gold btn-block" disabled={online.length === 0 || !ready} onClick={start}>
-                <Icon name="play" /> {ready ? 'Lancer la séance' : 'Chargement du lecteur…'}
-              </button>
+              {pendingResume !== null ? (
+                <>
+                  <p className="muted">Partie interrompue : chacun garde ses points et réapparaît dès que son téléphone se reconnecte.</p>
+                  <button className="btn btn-gold btn-block" disabled={!ready} onClick={resumeGame}>
+                    <Icon name="play" /> {ready ? `Reprendre à la manche ${pendingResume + 1} / ${game?.rounds.length}` : 'Chargement du lecteur…'}
+                  </button>
+                  <button className="btn btn-ghost btn-block" disabled={online.length === 0 || !ready} onClick={start}>Recommencer à zéro</button>
+                </>
+              ) : (
+                <button className="btn btn-gold btn-block" disabled={online.length === 0 || !ready} onClick={start}>
+                  <Icon name="play" /> {ready ? 'Lancer la séance' : 'Chargement du lecteur…'}
+                </button>
+              )}
               <button className="btn btn-ghost btn-block" onClick={onExit}><Icon name="back" /> Changer les réglages</button>
             </div>
           </section>
