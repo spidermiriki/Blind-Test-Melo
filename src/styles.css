@@ -1177,5 +1177,15 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
   text-align: left;
 }
 
+/* Séance interrompue, à reprendre */
+.resume-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(232, 193, 90, 0.1);
+  border: 1px solid rgba(232, 193, 90, 0.5);
+  text-align: left;
+}
+.resume-box p { margin: 0; }
+
 .link-button { padding: 0; border: 0; background: none; color: var(--gold); text-decoration: underline; cursor: pointer; font: inherit; }
 .category-card strong { font-family: var(--display); font-weight: 400; font-size: 1.4rem; }

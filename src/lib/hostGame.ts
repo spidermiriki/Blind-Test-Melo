@@ -29,6 +29,13 @@ export interface Feedback {
   points: number
 }
 
+/** Ce qu'il faut garder d'une partie en cours pour la reprendre après une interruption. */
+export interface GameState {
+  players: { id: string; name: string; score: number }[]
+  rounds: { clipId: string; options: string[] | null }[]
+  resumeAt: number // indice de la manche à rejouer
+}
+
 export class HostGame {
   readonly players = new Map<string, PlayerScore>()
   phase: Phase = 'lobby'
@@ -37,9 +44,12 @@ export class HostGame {
   countdown: number | null = null
   reveal: RevealInfo | null = null
   notice = ''
+  /** Partie interrompue (rechargement, onglet caché) : manche où elle reprendra. */
+  pendingResume: number | null = null
   private results = new Map<string, { correct: boolean; points: number }>()
   private questionStart = 0
   private timers: ReturnType<typeof setTimeout>[] = []
+  private scoresAtRoundStart = new Map<string, number>()
 
   constructor(
     private readonly clips: Clip[],
@@ -72,17 +82,69 @@ export class HostGame {
     this.rounds = buildRounds(this.clips, this.settings.rounds, this.settings.mode, Math.random, this.settings.history?.played())
     this.index = -1
     this.notice = ''
+    this.pendingResume = null
     this.nextRound()
   }
 
   /** Retour à la salle d'attente, avec les mêmes joueurs. */
   backToLobby() {
-    this.clearTimers()
-    this.media.stop()
-    this.phase = 'lobby'
-    this.reveal = null
-    this.countdown = null
+    this.pendingResume = null
+    this.toLobby()
     this.onChange()
+  }
+
+  /**
+   * Ce qu'il faut sauvegarder pour reprendre la partie, ou null s'il n'y a rien à reprendre.
+   * Une manche interrompue avant sa révélation sera rejouée, avec les scores d'avant cette manche.
+   */
+  exportState(): GameState | null {
+    let resumeAt: number
+    if (this.pendingResume !== null) resumeAt = this.pendingResume
+    else if (this.phase === 'countdown' || this.phase === 'question') resumeAt = this.index
+    else if (this.phase === 'reveal') resumeAt = this.index + 1
+    else return null
+    if (resumeAt >= this.rounds.length) return null
+
+    const replaying = this.pendingResume === null && resumeAt === this.index
+    return {
+      players: [...this.players.values()].map(({ id, name, score }) => ({
+        id, name, score: replaying ? this.scoresAtRoundStart.get(id) ?? 0 : score,
+      })),
+      rounds: this.rounds.map((r) => ({ clipId: r.clip.id, options: r.options })),
+      resumeAt,
+    }
+  }
+
+  /** Recharge une partie sauvegardée : elle attend en salle d'attente que l'hôte la relance. */
+  restore(state: GameState) {
+    const byId = new Map(this.clips.map((c) => [c.id, c]))
+    const rounds = state.rounds.map((r) => ({ clip: byId.get(r.clipId), options: r.options }))
+    // Un extrait supprimé entre-temps est simplement retiré, sans décaler la reprise.
+    const resumeAt = rounds.slice(0, state.resumeAt).filter((r) => r.clip).length
+    this.rounds = rounds.filter((r): r is Round => r.clip !== undefined)
+    for (const p of state.players) this.players.set(p.id, { ...p, online: false })
+    this.pendingResume = resumeAt < this.rounds.length ? resumeAt : null
+    this.onChange()
+  }
+
+  /** Met la partie en attente (l'écran de la salle n'est plus visible) : la manche en cours sera rejouée. */
+  suspend() {
+    const state = this.exportState()
+    if (!state || this.pendingResume !== null) return
+    for (const p of state.players) this.players.get(p.id)!.score = p.score
+    this.pendingResume = state.resumeAt
+    this.toLobby()
+    this.notice = 'Séance en pause : l’écran de la salle a été quitté.'
+    this.onChange()
+  }
+
+  /** Relance une partie interrompue, à la manche prévue. */
+  resume() {
+    if (this.pendingResume === null) return
+    this.index = this.pendingResume - 1
+    this.pendingResume = null
+    this.notice = ''
+    this.nextRound()
   }
 
   answer(playerId: string, index: number, value: string) {
@@ -142,12 +204,21 @@ export class HostGame {
     this.media.stop()
   }
 
+  private toLobby() {
+    this.clearTimers()
+    this.media.stop()
+    this.phase = 'lobby'
+    this.reveal = null
+    this.countdown = null
+  }
+
   private nextRound() {
     this.clearTimers()
     this.media.stop()
     this.results = new Map()
     this.reveal = null
     this.index++
+    this.scoresAtRoundStart = new Map([...this.players.values()].map((p) => [p.id, p.score]))
     if (this.index >= this.rounds.length) {
       this.phase = 'podium'
       this.countdown = null
