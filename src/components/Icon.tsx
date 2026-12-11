@@ -14,6 +14,7 @@ const PATHS = {
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   back: 'M15 18l-6-6 6-6',
   mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+  coffee: 'M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3',
 } as const
 
 export type IconName = keyof typeof PATHS

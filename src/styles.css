@@ -494,6 +494,28 @@ textarea { resize: vertical; }
 .footer-link { font-size: 0.85rem; color: var(--muted); text-decoration: none; }
 .footer-link:hover { color: var(--gold); }
 
+/* Lien de dons : petit ticket velours, discret */
+.donate {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: var(--velvet-pile), linear-gradient(180deg, var(--velvet), var(--velvet-dark));
+  border: 1px solid rgba(232, 193, 90, 0.55);
+  color: var(--cream);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+.donate:hover { transform: translateY(-1px); box-shadow: 0 0 18px rgba(232, 193, 90, 0.35); }
+.donate .icon { width: 18px; height: 18px; }
+.donate-row { margin: 4px 0 0; text-align: center; }
+
 .notice {
   padding: 12px 14px;
   border-radius: 12px;
