@@ -17,6 +17,12 @@ export interface Media {
   stop(): void
 }
 
+/** Extraits déjà joués ce soir (voir history.ts), pour ne pas les resservir trop vite. */
+export interface PlayHistory {
+  played(): Set<string>
+  add(clipId: string): void
+}
+
 export interface Feedback {
   playerId: string
   correct: boolean
@@ -37,7 +43,7 @@ export class HostGame {
 
   constructor(
     private readonly clips: Clip[],
-    private settings: { mode: Mode; rounds: number },
+    private settings: { mode: Mode; rounds: number; history?: PlayHistory },
     private readonly media: Media,
     private readonly onChange: () => void,
     private readonly onFeedback: (feedback: Feedback) => void,
@@ -63,7 +69,7 @@ export class HostGame {
   start() {
     this.clearTimers()
     for (const player of this.players.values()) player.score = 0
-    this.rounds = buildRounds(this.clips, this.settings.rounds, this.settings.mode)
+    this.rounds = buildRounds(this.clips, this.settings.rounds, this.settings.mode, Math.random, this.settings.history?.played())
     this.index = -1
     this.notice = ''
     this.nextRound()
@@ -175,6 +181,7 @@ export class HostGame {
     this.phase = 'question'
     this.countdown = null
     this.questionStart = this.now()
+    this.settings.history?.add(round.clip.id)
     this.onChange()
     this.later(ANSWER_MS, () => this.endQuestion())
   }

@@ -62,6 +62,23 @@ describe('partie', () => {
     expect(buildRounds(clips, 3, 'saisie').every((r) => r.options === null)).toBe(true)
   })
 
+  it('pioche d’abord dans les extraits pas encore joués ce soir', () => {
+    const played = new Set([clips[0].id, clips[1].id])
+    for (let i = 0; i < 20; i++) {
+      const rounds = buildRounds(clips, 2, 'saisie', Math.random, played)
+      expect(rounds[0].clip.id).toBe(clips[2].id) // le seul pas encore joué passe en premier
+      expect(rounds).toHaveLength(2)              // puis on reprend un déjà joué, faute de mieux
+    }
+  })
+
+  it('ne joue qu’un seul extrait par œuvre dans une partie', () => {
+    const openings = [clip('Naruto'), clip('naruto'), clip('Naruto', 'musique'), clip('Bleach')]
+    for (let i = 0; i < 20; i++) {
+      const rounds = buildRounds(openings, 10, 'saisie')
+      expect(rounds.map((r) => normalize(r.clip.answer)).sort()).toEqual(['bleach', 'naruto'])
+    }
+  })
+
   it('note les réponses selon le mode et la rapidité', () => {
     const round = { clip: clip('One Piece', 'anime', ['OP']), options: null }
     expect(scoreAnswer(round, 'one pice', 0)).toEqual({ correct: true, points: 1000 })

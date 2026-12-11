@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { editDistance, isAnswerCorrect, normalize } from './answers'
 import { MAX_POINTS, MIN_POINTS, pointsFor } from './scoring'
-import { extractYouTubeId, formatTime } from './youtube'
+import { decodeEntities, extractYouTubeId, formatTime, looksLikeVideoLink, parseIsoDuration } from './youtube'
 
 describe('réponses', () => {
   it('ignore accents, majuscules, ponctuation et article de tête', () => {
@@ -66,6 +66,22 @@ describe('YouTube', () => {
     expect(extractYouTubeId(`https://www.youtube.com/shorts/${id}`)).toBe(id)
     expect(extractYouTubeId(id)).toBe(id)
     expect(extractYouTubeId('https://example.com')).toBeNull()
+  })
+
+  it('distingue un lien d’une recherche', () => {
+    expect(looksLikeVideoLink('https://youtu.be/dQw4w9WgXcQ')).toBe(true)
+    expect(looksLikeVideoLink('dQw4w9WgXcQ')).toBe(true)
+    expect(looksLikeVideoLink('opening naruto')).toBe(false)
+    expect(looksLikeVideoLink('onepiecefan')).toBe(false) // 11 lettres, mais une recherche
+    expect(looksLikeVideoLink('https://youtube.com/pas-une-video')).toBe(false)
+  })
+
+  it('lit les durées et les titres renvoyés par YouTube', () => {
+    expect(parseIsoDuration('PT3M25S')).toBe(205)
+    expect(parseIsoDuration('PT1H2M3S')).toBe(3723)
+    expect(parseIsoDuration('PT45S')).toBe(45)
+    expect(parseIsoDuration('n’importe quoi')).toBe(0)
+    expect(decodeEntities('Don&#39;t Stop &amp; &quot;Go&quot; &#x2764;')).toBe('Don\'t Stop & "Go" ❤')
   })
 
   it('formate un temps en minutes:secondes', () => {

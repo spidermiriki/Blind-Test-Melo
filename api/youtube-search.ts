@@ -1,0 +1,80 @@
+/* Recherche YouTube pour l'éditeur d'extraits (fonction serveur Vercel).
+   La clé d'API reste ici, côté serveur : elle n'est jamais envoyée au navigateur.
+   Seuls les admins connectés peuvent chercher, pour protéger le quota quotidien. */
+
+import { decodeEntities, parseIsoDuration } from '../src/lib/youtube'
+
+const SEARCH_URL = 'https://www.googleapis.com/youtube/v3/search'
+const VIDEOS_URL = 'https://www.googleapis.com/youtube/v3/videos'
+const MAX_RESULTS = 8
+const MAX_QUERY_LENGTH = 100
+
+export interface SearchResult {
+  id: string
+  title: string
+  channel: string
+  thumbnail: string
+  durationSeconds: number
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+}
+
+/** Vérifie auprès de Supabase que le jeton appartient bien à un admin. */
+async function isAdmin(token: string): Promise<boolean> {
+  const url = process.env.VITE_SUPABASE_URL
+  const key = process.env.VITE_SUPABASE_ANON_KEY
+  if (!url || !key) return false
+  const response = await fetch(`${url}/rest/v1/rpc/is_admin`, {
+    method: 'POST',
+    headers: { apikey: key, authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: '{}',
+  })
+  return response.ok && (await response.json()) === true
+}
+
+export async function GET(request: Request): Promise<Response> {
+  const apiKey = process.env.YOUTUBE_API_KEY
+  if (!apiKey) return json({ error: 'La recherche YouTube n’est pas configurée (clé YOUTUBE_API_KEY manquante).' }, 503)
+
+  const query = new URL(request.url).searchParams.get('q')?.trim().slice(0, MAX_QUERY_LENGTH)
+  if (!query) return json({ error: 'Recherche vide.' }, 400)
+
+  const token = request.headers.get('authorization')?.replace(/^Bearer /i, '')
+  if (!token || !(await isAdmin(token))) return json({ error: 'Réservé aux admins connectés.' }, 403)
+
+  // Uniquement des vidéos autorisées à être intégrées : les autres planteraient en partie.
+  const search = new URLSearchParams({
+    part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: String(MAX_RESULTS), q: query, key: apiKey,
+  })
+  const found = await fetch(`${SEARCH_URL}?${search}`)
+  if (!found.ok) {
+    const quota = found.status === 403
+    return json({ error: quota ? 'Quota YouTube du jour atteint, réessaie demain.' : 'La recherche YouTube a échoué.' }, 502)
+  }
+  const items = ((await found.json()).items ?? []) as {
+    id: { videoId: string }
+    snippet: { title: string; channelTitle: string; thumbnails: { medium?: { url: string } } }
+  }[]
+  if (items.length === 0) return json({ results: [] })
+
+  // Durées des vidéos trouvées (1 unité de quota, contre 100 pour la recherche).
+  const ids = items.map((item) => item.id.videoId)
+  const details = await fetch(`${VIDEOS_URL}?${new URLSearchParams({ part: 'contentDetails', id: ids.join(','), key: apiKey })}`)
+  const durations = new Map<string, number>()
+  if (details.ok) {
+    for (const video of ((await details.json()).items ?? []) as { id: string; contentDetails: { duration: string } }[]) {
+      durations.set(video.id, parseIsoDuration(video.contentDetails.duration))
+    }
+  }
+
+  const results: SearchResult[] = items.map((item) => ({
+    id: item.id.videoId,
+    title: decodeEntities(item.snippet.title),
+    channel: decodeEntities(item.snippet.channelTitle),
+    thumbnail: item.snippet.thumbnails.medium?.url ?? `https://i.ytimg.com/vi/${item.id.videoId}/mqdefault.jpg`,
+    durationSeconds: durations.get(item.id.videoId) ?? 0,
+  }))
+  return json({ results })
+}
