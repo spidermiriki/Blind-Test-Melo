@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { FilmGrain } from '../../components/FilmGrain'
+import { FinalBadge, GameHighlights, streakText } from '../../components/GameHighlights'
 import { Icon } from '../../components/Icon'
 import { ranking, type Snapshot } from '../../lib/game'
 import type { Feedback } from '../../lib/hostGame'
@@ -184,6 +185,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
             <section className="panel stack">
               <p className="muted">Manche {question?.index ?? ''}{question ? ` / ${question.total}` : ''}</p>
               {question && <p className="category-question category-question-small">{CATEGORY_QUESTIONS[question.category]}</p>}
+              {question?.final && <FinalBadge />}
               <div className="countdown countdown-small" key={snapshot.countdown}>{snapshot.countdown || '…'}</div>
               <p className="muted">Écoute bien…</p>
             </section>
@@ -193,6 +195,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
             <section className="panel stack">
               <span className="muted">Manche {question.index} / {question.total}</span>
               <p className="category-question category-question-small">{CATEGORY_QUESTIONS[question.category]}</p>
+              {question.final && <FinalBadge />}
               <div className={`timer-bar${hurry ? ' timer-bar-hurry' : ''}`}><span style={{ width: `${(remaining / question.durationMs) * 100}%` }} /></div>
               {hurry && <div className="hurry-count" key={secondsLeft}>{secondsLeft}</div>}
 
@@ -212,7 +215,10 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
                   {choice && <p className="muted">Réponse envoyée. Verdict à la révélation !</p>}
                 </div>
               ) : feedback?.correct ? (
-                <div className="verdict verdict-ok">Trouvé ! <strong>+{feedback.points}</strong></div>
+                <div className="verdict verdict-ok">
+                  Trouvé ! <strong>+{feedback.points}</strong>
+                  {streakText(feedback) && <small className="streak">{streakText(feedback)}</small>}
+                </div>
               ) : (
                 <form className="stack" onSubmit={submitText}>
                   <input
@@ -243,7 +249,12 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
               <p className="muted">C’était</p>
               <h2>{snapshot.reveal.answer}</h2>
               {snapshot.reveal.results[id]?.correct
-                ? <div className="verdict verdict-ok">Bien joué ! <strong>+{snapshot.reveal.results[id].points}</strong></div>
+                ? (
+                    <div className="verdict verdict-ok">
+                      Bien joué ! <strong>+{snapshot.reveal.results[id].points}</strong>
+                      {streakText(snapshot.reveal.results[id]) && <small className="streak">{streakText(snapshot.reveal.results[id])}</small>}
+                    </div>
+                  )
                 : <div className="verdict verdict-ko">Pas cette fois…</div>}
               {rank > 0 && <p className="muted">Tu es <strong>{rank}{rank === 1 ? 'er' : 'e'}</strong> sur {ranked.length}</p>}
             </section>
@@ -256,6 +267,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
               <ol className="mini-scores">
                 {ranked.slice(0, 5).map((p) => <li key={p.id} className={p.id === id ? 'found' : ''}><span>{p.name}</span><span /><strong>{p.score}</strong></li>)}
               </ol>
+              <GameHighlights stats={snapshot.stats} compact />
             </section>
           )}
         </>

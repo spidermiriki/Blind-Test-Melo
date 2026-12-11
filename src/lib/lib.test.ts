@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { editDistance, isAnswerCorrect, normalize } from './answers'
-import { MAX_POINTS, MIN_POINTS, pointsFor } from './scoring'
+import { MAX_POINTS, MIN_POINTS, isFinalRound, pointsFor, streakBonus } from './scoring'
 import { CACHE_MS, MAX_SEARCHES, cachedSearch, rememberSearch } from './searchCache'
 import { decodeEntities, extractYouTubeId, formatTime, looksLikeVideoLink, parseIsoDuration, playabilityProblem } from './youtube'
 
@@ -46,6 +46,18 @@ describe('réponses', () => {
     expect(isAnswerCorrect('bleach', ['Black Clover'])).toBe(false)
     expect(isAnswerCorrect('one punch man', ['One Piece'])).toBe(false)
     expect(isAnswerCorrect('frozen', ['Toy Story'])).toBe(false)
+  })
+})
+
+describe('bonus', () => {
+  it('donne un bonus de série à partir de 3 bonnes réponses d’affilée', () => {
+    expect([1, 2, 3, 4, 5, 9].map(streakBonus)).toEqual([0, 0, 100, 200, 300, 300])
+  })
+
+  it('double la dernière manche, dès 3 manches', () => {
+    expect(isFinalRound(9, 10)).toBe(true)
+    expect(isFinalRound(8, 10)).toBe(false)
+    expect(isFinalRound(1, 2)).toBe(false)
   })
 })
 
