@@ -15,6 +15,7 @@ import type { GameSetup } from './HostSetup'
 
 const PLAY_TIMEOUT_MS = 10000 // au-delà, la vidéo est considérée comme illisible
 const YT_PLAYING = 1
+const SCREEN_PLAYER_VARS = { controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, rel: 0, playsinline: 1 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -22,7 +23,8 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => void }) {
   const code = useMemo(() => generateRoomCode(), [])
   const playerBox = useRef<HTMLDivElement>(null)
-  const { player, ready } = useYouTubePlayer(playerBox)
+  // Sur l'écran de la salle, la vidéo est projetée « nue » : ni boutons ni titre YouTube.
+  const { player, ready } = useYouTubePlayer(playerBox, SCREEN_PLAYER_VARS)
   const gameRef = useRef<HostGame | null>(null)
   const channelRef = useRef<RealtimeChannel | null>(null)
   const [, setVersion] = useState(0)
@@ -143,15 +145,21 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
     <main className="stage stage-host">
       <FilmGrain />
 
-      {/* La vidéo est sur scène, cachée derrière le rideau pendant l'écoute. */}
+      {/* L'écran de cinéma, caché derrière le rideau pendant l'écoute. */}
       <div className={`screen${phase === 'reveal' ? ' screen-on' : ''}`}>
-        <div ref={playerBox} className="player" />
+        <div className="screen-canvas">
+          <div ref={playerBox} className="player" />
+          {/* Toile de projection par-dessus l'image (et aucun clic possible sur la vidéo) */}
+          <div className="screen-texture" aria-hidden="true" />
+        </div>
       </div>
+      <div className={`projector-beam${phase === 'reveal' ? ' projector-beam-on' : ''}`} aria-hidden="true" />
 
       <CinemaCurtain open={curtainOpen} />
 
       <div className="hud">
-        <header className="hud-top">
+        {/* Pendant la révélation, l'écran appartient au film : la pastille d'infos s'efface. */}
+        <header className={`hud-top${phase === 'reveal' ? ' hud-top-hidden' : ''}`}>
           <span className="hud-code">Salle <strong>{code}</strong></span>
           {snapshot?.question && <span className="hud-round">Manche {snapshot.question.index} / {snapshot.question.total}</span>}
           {phase === 'reveal' && snapshot?.reveal && <span className="hud-round">Manche {snapshot.reveal.index} / {game?.rounds.length}</span>}
@@ -200,7 +208,6 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
                 {round.options.map((option, i) => <li key={option}><span>{String.fromCharCode(65 + i)}</span>{option}</li>)}
               </ol>
             )}
-            <button className="btn btn-ghost" onClick={() => game?.skip()}>Révéler maintenant</button>
           </section>
         )}
 
@@ -211,10 +218,10 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
               <strong>{snapshot.reveal.answer}</strong>
             </div>
             <ol className="mini-scores">
-              {players.slice(0, 5).map((p) => {
+              {players.slice(0, 5).map((p, i) => {
                 const result = snapshot.reveal!.results[p.id]
                 return (
-                  <li key={p.id} className={result?.correct ? 'found' : ''}>
+                  <li key={p.id} className={result?.correct ? 'found' : ''} style={{ animationDelay: `${0.9 + i * 0.12}s` }}>
                     <span>{p.name}</span>
                     <span>{result?.correct ? `+${result.points}` : ''}</span>
                     <strong>{p.score}</strong>
@@ -222,7 +229,6 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
                 )
               })}
             </ol>
-            <button className="btn btn-gold" onClick={() => game?.skip()}>Manche suivante</button>
           </section>
         )}
 
