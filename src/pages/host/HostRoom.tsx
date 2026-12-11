@@ -7,6 +7,7 @@ import { QrCode } from '../../components/QrCode'
 import { useYouTubePlayer } from '../../components/useYouTubePlayer'
 import { beep, projector, unlockAudio } from '../../lib/sounds'
 import { ranking } from '../../lib/game'
+import { markPlayed, recentlyPlayed } from '../../lib/history'
 import { COUNTDOWN_SECONDS, HostGame, type Media } from '../../lib/hostGame'
 import { HOST_KEY, openRoomChannel, presentKeys, send, type PlayerEvents } from '../../lib/realtime'
 import { cleanName, generateRoomCode, joinUrl } from '../../lib/room'
@@ -69,7 +70,7 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
     }
     const game = new HostGame(
       setup.clips,
-      { mode: setup.mode, rounds: setup.rounds },
+      { mode: setup.mode, rounds: setup.rounds, history: { played: recentlyPlayed, add: markPlayed } },
       media,
       () => {
         setVersion((v) => v + 1)

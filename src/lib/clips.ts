@@ -28,6 +28,13 @@ export async function listClips(categories: Category[]): Promise<Clip[]> {
   return check(await db().from('clips').select('*').in('category', categories).order('created_at', { ascending: false }))
 }
 
+export type ClipSummary = Pick<Clip, 'id' | 'youtube_id' | 'start_seconds' | 'category' | 'answer'>
+
+/** Tous les extraits, en version légère : de quoi repérer les doublons dans l'éditeur. */
+export async function listAllClipSummaries(): Promise<ClipSummary[]> {
+  return check(await db().from('clips').select('id, youtube_id, start_seconds, category, answer'))
+}
+
 /** Ajoute un extrait, ou modifie celui dont l'id est donné. */
 export async function saveClip(draft: ClipDraft, id?: string): Promise<void> {
   if (id) check(await db().from('clips').update(draft).eq('id', id))

@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Icon } from '../../components/Icon'
 import { useYouTubePlayer } from '../../components/useYouTubePlayer'
-import { deleteClip, listClips, saveClip } from '../../lib/clips'
+import { normalize } from '../../lib/answers'
+import { deleteClip, listAllClipSummaries, listClips, saveClip, type ClipSummary } from '../../lib/clips'
 import { DEFAULT_DURATION, MAX_DURATION, MIN_DURATION, parseAccepted, validateClip } from '../../lib/clipForm'
 import { ANSWER_MS } from '../../lib/game'
 import { CATEGORIES, type Category, type Clip, type ClipDraft } from '../../lib/types'
-import { extractYouTubeId, formatTime } from '../../lib/youtube'
+import { extractYouTubeId, formatTime, looksLikeVideoLink } from '../../lib/youtube'
+import { searchYouTube, type VideoResult } from '../../lib/youtubeSearch'
 
 const NUDGE_SECONDS = 0.5
 
@@ -46,18 +48,56 @@ function Editor({ category }: { category: Category }) {
   const [answer, setAnswer] = useState('')
   const [accepted, setAccepted] = useState('')
 
+  // Recherche YouTube : le champ du lien sert aussi de barre de recherche
+  const [results, setResults] = useState<VideoResult[]>([])
+  const [searching, setSearching] = useState(false)
+  const [searchError, setSearchError] = useState('')
+
+  // Tous les extraits (toutes catégories), pour signaler les doublons
+  const [everyClip, setEveryClip] = useState<ClipSummary[]>([])
+
   const playerBox = useRef<HTMLDivElement>(null)
   const { player, ready, time, playing, error: playerError } = useYouTubePlayer(playerBox)
   const previewTimer = useRef<ReturnType<typeof setTimeout>>()
-  const videoId = extractYouTubeId(link)
+  const isLink = looksLikeVideoLink(link)
+  const videoId = isLink ? extractYouTubeId(link) : null
 
   const reload = useCallback(async () => {
     try {
-      setClips(await listClips([category]))
+      const [own, all] = await Promise.all([listClips([category]), listAllClipSummaries()])
+      setClips(own)
+      setEveryClip(all)
     } catch (e) {
       setError((e as Error).message)
     }
   }, [category])
+
+  const sameVideo = videoId ? everyClip.filter((c) => c.youtube_id === videoId && c.id !== editingId) : []
+  const sameAnswer = answer.trim()
+    ? everyClip.filter((c) => c.category === category && c.id !== editingId && normalize(c.answer) === normalize(answer))
+    : []
+
+  async function search() {
+    const query = link.trim()
+    if (!query || isLink) return
+    setSearching(true)
+    setSearchError('')
+    try {
+      const found = await searchYouTube(query)
+      setResults(found)
+      if (found.length === 0) setSearchError('Aucune vidéo intégrable trouvée pour cette recherche.')
+    } catch (e) {
+      setSearchError((e as Error).message)
+    } finally {
+      setSearching(false)
+    }
+  }
+
+  function chooseVideo(result: VideoResult) {
+    setLink(`https://youtu.be/${result.id}`)
+    setResults([])
+    setSearchError('')
+  }
 
   useEffect(() => { reload() }, [reload])
   useEffect(() => () => clearTimeout(previewTimer.current), [])
@@ -149,13 +189,56 @@ function Editor({ category }: { category: Category }) {
         <form className="panel stack" onSubmit={submit}>
           <h2>{editingId ? 'Modifier l’extrait' : 'Nouvel extrait'}</h2>
 
-          <input className="input" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Lien YouTube" aria-label="Lien YouTube" />
+          <div className="row">
+            <input
+              className="input"
+              value={link}
+              onChange={(e) => { setLink(e.target.value); setResults([]); setSearchError('') }}
+              onKeyDown={(e) => {
+                // Entrée lance la recherche, au lieu d'enregistrer l'extrait
+                if (e.key === 'Enter' && !isLink) {
+                  e.preventDefault()
+                  search()
+                }
+              }}
+              placeholder="Lien YouTube ou recherche (ex. opening naruto)"
+              aria-label="Lien YouTube ou recherche"
+            />
+            {!isLink && (
+              <button type="button" className="btn btn-ghost" onClick={search} disabled={!link.trim() || searching}>
+                {searching ? 'Recherche…' : 'Rechercher'}
+              </button>
+            )}
+          </div>
+          {searchError && <p className="notice">{searchError}</p>}
+          {results.length > 0 && (
+            <ul className="search-results">
+              {results.map((result) => (
+                <li key={result.id}>
+                  <button type="button" className="search-result" onClick={() => chooseVideo(result)}>
+                    <img src={result.thumbnail} alt="" loading="lazy" />
+                    <span className="search-result-text">
+                      <strong>{result.title}</strong>
+                      <span className="muted">{result.channel}{result.durationSeconds ? ` · ${formatTime(result.durationSeconds)}` : ''}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
 
           <div className="player-frame">
             <div ref={playerBox} className="player" />
-            {!videoId && <div className="player-placeholder">Colle un lien YouTube pour afficher la vidéo</div>}
+            {!videoId && <div className="player-placeholder">Colle un lien YouTube ou fais une recherche pour afficher la vidéo</div>}
           </div>
           {playerError && <p className="notice">{playerError}</p>}
+          {sameVideo.length > 0 && (
+            <p className="warning">
+              Cette vidéo est déjà utilisée :{' '}
+              {sameVideo.map((c) => `« ${c.answer} » (${CATEGORIES[c.category]}, à ${formatTime(Number(c.start_seconds))})`).join(', ')}.
+              Vérifie que tu ne prends pas le même moment.
+            </p>
+          )}
 
           <div className="timing">
             <div className="timing-now">
@@ -191,6 +274,12 @@ function Editor({ category }: { category: Category }) {
             <span>Réponse</span>
             <input className="input" value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={120} placeholder="Ex. L’Attaque des Titans" />
           </label>
+          {sameAnswer.length > 0 && (
+            <p className="warning">
+              « {sameAnswer[0].answer} » existe déjà dans {CATEGORIES[category]}
+              {sameAnswer.length > 1 ? ` (${sameAnswer.length} fois)` : ''} : c’est peut-être un doublon.
+            </p>
+          )}
 
           <label className="field">
             <span>Autres réponses acceptées <em>séparées par des virgules</em></span>

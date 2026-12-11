@@ -5,6 +5,7 @@ import { FilmGrain } from '../../components/FilmGrain'
 import { Icon } from '../../components/Icon'
 import { countByCategory, listClips } from '../../lib/clips'
 import { MAX_ROUNDS, type Mode } from '../../lib/game'
+import { forgetPlayed, recentlyPlayed } from '../../lib/history'
 import { ALL_CATEGORIES, CATEGORIES, type Category, type Clip } from '../../lib/types'
 
 export interface GameSetup {
@@ -23,6 +24,7 @@ export function HostSetup({ onReady }: { onReady: (setup: GameSetup) => void }) 
   const [rounds, setRounds] = useState(DEFAULT_ROUNDS)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [playedTonight, setPlayedTonight] = useState(() => recentlyPlayed().size)
 
   useEffect(() => {
     countByCategory().then(setCounts).catch((e: Error) => setError(e.message))
@@ -105,6 +107,13 @@ export function HostSetup({ onReady }: { onReady: (setup: GameSetup) => void }) 
             </button>
           </div>
         </div>
+
+        {playedTonight > 0 && (
+          <p className="hint muted">
+            {playedTonight} extrait{playedTonight > 1 ? 's' : ''} déjà joué{playedTonight > 1 ? 's' : ''} ce soir : ils ne reviendront qu’une fois les autres épuisés.{' '}
+            <button type="button" className="link-button" onClick={() => { forgetPlayed(); setPlayedTonight(0) }}>Tout remettre en jeu</button>
+          </p>
+        )}
 
         {maxRounds > 0 && (
           <label className="field">

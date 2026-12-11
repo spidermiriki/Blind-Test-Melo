@@ -61,14 +61,29 @@ export function revealMs(clip: Clip): number {
   return Math.max(MIN_REVEAL_MS, clip.duration_seconds * 1000 - ANSWER_MS)
 }
 
-/** Tire les manches de la partie au hasard parmi les extraits des packs choisis. */
-export function buildRounds(clips: Clip[], count: number, mode: Mode, random: () => number = Math.random): Round[] {
-  const shuffled = [...clips]
-  for (let i = shuffled.length - 1; i > 0; i--) {
+function shuffle<T>(items: T[], random: () => number): T[] {
+  const result = [...items]
+  for (let i = result.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))
-    ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+    ;[result[i], result[j]] = [result[j], result[i]]
   }
-  return shuffled.slice(0, Math.max(1, Math.min(count, MAX_ROUNDS))).map((clip) => ({
+  return result
+}
+
+/**
+ * Tire les manches au hasard parmi les extraits des catégories choisies, en piochant
+ * d'abord dans ceux qui n'ont pas encore été joués ce soir (`alreadyPlayed`).
+ */
+export function buildRounds(
+  clips: Clip[],
+  count: number,
+  mode: Mode,
+  random: () => number = Math.random,
+  alreadyPlayed: Set<string> = new Set(),
+): Round[] {
+  const fresh = shuffle(clips.filter((c) => !alreadyPlayed.has(c.id)), random)
+  const replays = shuffle(clips.filter((c) => alreadyPlayed.has(c.id)), random)
+  return [...fresh, ...replays].slice(0, Math.max(1, Math.min(count, MAX_ROUNDS))).map((clip) => ({
     clip,
     options: mode === 'qcm' ? pickOptions(clip, clips, random) : null,
   }))
