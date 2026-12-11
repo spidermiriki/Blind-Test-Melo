@@ -63,13 +63,20 @@ export async function GET(request: Request): Promise<Response> {
   const ids = items.map((item) => item.id.videoId)
   const details = await fetch(`${VIDEOS_URL}?${new URLSearchParams({ part: 'contentDetails', id: ids.join(','), key: apiKey })}`)
   const durations = new Map<string, number>()
+  const ageRestricted = new Set<string>()
   if (details.ok) {
-    for (const video of ((await details.json()).items ?? []) as { id: string; contentDetails: { duration: string } }[]) {
+    const videos = ((await details.json()).items ?? []) as {
+      id: string
+      contentDetails: { duration: string; contentRating?: { ytRating?: string } }
+    }[]
+    for (const video of videos) {
       durations.set(video.id, parseIsoDuration(video.contentDetails.duration))
+      // Limitée par l'âge : YouTube refuse de la lire dans un lecteur intégré.
+      if (video.contentDetails.contentRating?.ytRating === 'ytAgeRestricted') ageRestricted.add(video.id)
     }
   }
 
-  const results: SearchResult[] = items.map((item) => ({
+  const results: SearchResult[] = items.filter((item) => !ageRestricted.has(item.id.videoId)).map((item) => ({
     id: item.id.videoId,
     title: decodeEntities(item.snippet.title),
     channel: decodeEntities(item.snippet.channelTitle),
