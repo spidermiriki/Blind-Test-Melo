@@ -189,7 +189,7 @@ export function PackEditor() {
           <div className="timing">
             <div className="timing-now">
               <span className="muted">Lecture</span>
-              <strong>{formatPrecise(time)}</strong>
+              <strong>{videoId ? formatPrecise(time) : '–'}</strong>
             </div>
             <button type="button" className="btn btn-velvet" onClick={setStartHere} disabled={!videoId}>
               <Icon name="flag" /> Début ici
@@ -197,9 +197,9 @@ export function PackEditor() {
             <div className="timing-start">
               <span className="muted">Début</span>
               <div className="row row-tight">
-                <button type="button" className="btn btn-ghost btn-small" onClick={() => nudgeStart(-NUDGE_SECONDS)} aria-label="Reculer le début">−</button>
+                <button type="button" className="btn btn-ghost btn-small" onClick={() => nudgeStart(-NUDGE_SECONDS)} disabled={!videoId} aria-label="Reculer le début">−</button>
                 <strong>{formatPrecise(start)}</strong>
-                <button type="button" className="btn btn-ghost btn-small" onClick={() => nudgeStart(NUDGE_SECONDS)} aria-label="Avancer le début">+</button>
+                <button type="button" className="btn btn-ghost btn-small" onClick={() => nudgeStart(NUDGE_SECONDS)} disabled={!videoId} aria-label="Avancer le début">+</button>
               </div>
             </div>
           </div>

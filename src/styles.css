@@ -43,7 +43,8 @@ body {
 
 a { color: var(--gold); }
 
-button, input { font: inherit; }
+button, input, textarea, select { font: inherit; }
+textarea { resize: vertical; }
 
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
