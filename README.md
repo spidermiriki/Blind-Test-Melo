@@ -21,14 +21,16 @@ npm run dev
 
 ## Base de données
 
-1. Dans le tableau de bord Supabase, **SQL Editor** : exécuter `supabase/migrations/0001_init.sql`.
-2. Se connecter une première fois à l'espace admin du site.
+1. Dans le tableau de bord Supabase, **SQL Editor** : exécuter les fichiers de `supabase/migrations/` dans l'ordre (`0001_init.sql`, puis `0002_grants.sql`).
+2. **Authentication → Users → Add user → Create new user** : créer son compte avec email et mot de passe, en cochant **Auto Confirm User** (aucun email n'est envoyé).
 3. Se déclarer admin (une seule fois), dans le SQL Editor :
 
    ```sql
    insert into public.admins (user_id)
    select id from auth.users where email = 'ton.email@exemple.com';
    ```
+
+4. Se connecter sur `/admin` avec cet email et ce mot de passe.
 
 Tout le monde peut lire les packs publiés ; seuls les admins peuvent créer ou modifier des packs (règles RLS).
 
