@@ -50,7 +50,7 @@ export interface Snapshot {
 export const MAX_ROUNDS = 30
 
 /** Temps pour répondre : toujours le même, même si tout le monde a déjà répondu. */
-export const ANSWER_MS = 7000
+export const ANSWER_MS = 10000
 const MIN_REVEAL_MS = 5000
 
 /**

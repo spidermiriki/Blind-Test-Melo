@@ -49,7 +49,7 @@ describe('déroulement d’une partie', () => {
       await vi.advanceTimersByTimeAsync(ANSWER_MS) // personne ne trouve : fin du chrono
       expect(game.snapshot().phase).toBe('reveal')
       expect(game.snapshot().reveal?.answer).toBe(game.round!.clip.answer)
-      await vi.advanceTimersByTimeAsync(revealMs(game.round!.clip)) // le reste de l'extrait : 20 − 7 = 13 s
+      await vi.advanceTimersByTimeAsync(revealMs(game.round!.clip)) // le reste de l'extrait : 20 − 10 = 10 s
     }
     expect(game.snapshot().phase).toBe('podium')
     expect(media.revealed).toHaveLength(2)
@@ -77,12 +77,12 @@ describe('déroulement d’une partie', () => {
     expect(game.snapshot().phase).toBe('reveal')
   })
 
-  it('laisse toujours 7 secondes pour répondre et reprend l’extrait sans coupure', async () => {
+  it('laisse toujours 10 secondes pour répondre et reprend l’extrait sans coupure', async () => {
     const { game, media } = setup('qcm')
     game.start()
     await toQuestion()
-    expect(game.snapshot().question?.durationMs).toBe(7000)
-    await vi.advanceTimersByTimeAsync(6900)
+    expect(game.snapshot().question?.durationMs).toBe(10000)
+    await vi.advanceTimersByTimeAsync(9900)
     expect(game.snapshot().phase).toBe('question')
     await vi.advanceTimersByTimeAsync(100)
     expect(game.snapshot().phase).toBe('reveal')
