@@ -277,7 +277,8 @@ function Editor({ category }: { category: Category }) {
           {sameAnswer.length > 0 && (
             <p className="warning">
               « {sameAnswer[0].answer} » existe déjà dans {CATEGORIES[category]}
-              {sameAnswer.length > 1 ? ` (${sameAnswer.length} fois)` : ''} : c’est peut-être un doublon.
+              {sameAnswer.length > 1 ? ` (${sameAnswer.length} fois)` : ''}. Si c’est un autre extrait de la même œuvre
+              (autre opening, générique, bande-son…), tu peux l’ajouter : un seul sortira par partie.
             </p>
           )}
 
