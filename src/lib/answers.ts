@@ -10,29 +10,37 @@ export function normalize(text: string): string {
     .replace(/^(the|le|la|les|l) /, '')
 }
 
-/** Nombre minimal de lettres à ajouter, retirer ou changer pour passer de a à b. */
+/**
+ * Nombre minimal de fautes pour passer de a à b : lettre ajoutée, retirée, changée,
+ * ou deux lettres voisines inversées (« naurto » → « naruto » ne compte qu'une faute).
+ */
 export function editDistance(a: string, b: string): number {
-  let previous = Array.from({ length: b.length + 1 }, (_, j) => j)
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)])
+  for (let j = 1; j <= b.length; j++) d[0][j] = j
   for (let i = 1; i <= a.length; i++) {
-    const current = [i]
     for (let j = 1; j <= b.length; j++) {
-      current.push(Math.min(
-        previous[j] + 1,
-        current[j - 1] + 1,
-        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
-      ))
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1)
+      }
     }
-    previous = current
   }
-  return previous[b.length]
+  return d[a.length][b.length]
 }
 
-/** Fautes de frappe tolérées selon la longueur de la réponse attendue. */
-function allowedTypos(length: number): number {
-  if (length < 5) return 0
-  if (length < 12) return 1
-  return 2
+/**
+ * Fautes de frappe tolérées selon la longueur de la réponse attendue (sans les espaces).
+ * Prudent sur les réponses courtes, pour ne pas accepter un autre titre (« Boruto » ≠ « Naruto »).
+ */
+export function allowedTypos(length: number): number {
+  if (length <= 3) return 0
+  if (length <= 7) return 1
+  if (length <= 12) return 2
+  return 3
 }
+
+const withoutSpaces = (text: string) => text.replace(/ /g, '')
 
 /** Vrai si `submitted` correspond à l'une des réponses acceptées, fautes de frappe comprises. */
 export function isAnswerCorrect(submitted: string, accepted: string[]): boolean {
@@ -40,6 +48,9 @@ export function isAnswerCorrect(submitted: string, accepted: string[]): boolean 
   if (!guess) return false
   return accepted.some((answer) => {
     const expected = normalize(answer)
-    return expected !== '' && editDistance(guess, expected) <= allowedTypos(expected.length)
+    if (!expected) return false
+    // Les espaces ne comptent pas : « blackclover » vaut « black clover ».
+    const distance = editDistance(withoutSpaces(guess), withoutSpaces(expected))
+    return distance <= allowedTypos(withoutSpaces(expected).length)
   })
 }
