@@ -22,6 +22,15 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 }
 
+/** Message lisible pour un refus de YouTube, d'après la raison qu'il renvoie. */
+function searchError(status: number, reason: string): string {
+  if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded') return 'Quota YouTube du jour atteint, réessaie demain (remise à zéro vers 9 h).'
+  if (reason === 'rateLimitExceeded' || reason === 'userRateLimitExceeded' || status === 429) return 'Trop de recherches d’un coup, patiente une minute.'
+  if (reason === 'keyInvalid' || (reason === 'badRequest' && status === 400)) return 'La clé YouTube est refusée : vérifie YOUTUBE_API_KEY dans Vercel.'
+  if (reason === 'accessNotConfigured' || reason === 'forbidden') return 'La clé YouTube n’a pas accès à YouTube Data API v3 : vérifie ses restrictions dans Google Cloud.'
+  return `La recherche YouTube a échoué (${status}, ${reason}).`
+}
+
 /** Vérifie auprès de Supabase que le jeton appartient bien à un admin. */
 async function isAdmin(token: string): Promise<boolean> {
   const url = process.env.VITE_SUPABASE_URL
@@ -51,8 +60,11 @@ export async function GET(request: Request): Promise<Response> {
   })
   const found = await fetch(`${SEARCH_URL}?${search}`)
   if (!found.ok) {
-    const quota = found.status === 403
-    return json({ error: quota ? 'Quota YouTube du jour atteint, réessaie demain.' : 'La recherche YouTube a échoué.' }, 502)
+    // YouTube précise la cause dans error.errors[0].reason : on la garde dans les logs et le message.
+    const failure = (await found.json().catch(() => ({}))) as { error?: { errors?: { reason?: string }[]; message?: string } }
+    const reason = failure.error?.errors?.[0]?.reason ?? 'inconnue'
+    console.error(`Recherche YouTube refusée (${found.status}, ${reason}) : ${failure.error?.message ?? ''}`)
+    return json({ error: searchError(found.status, reason) }, 502)
   }
   const items = ((await found.json()).items ?? []) as {
     id: { videoId: string }
