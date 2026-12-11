@@ -9,8 +9,10 @@ function localApi(): Plugin {
   return {
     name: 'local-api',
     configureServer(server) {
-      server.middlewares.use('/api/youtube-search', async (req, res) => {
-        const { GET } = await server.ssrLoadModule('/api/youtube-search.ts')
+      server.middlewares.use(async (req, res, next) => {
+        const route = req.url?.match(/^\/api\/([a-z-]+)(?:\?|$)/)?.[1]
+        if (!route) return next()
+        const { GET } = await server.ssrLoadModule(`/api/${route}.ts`)
         const headers = new Headers()
         for (const [name, value] of Object.entries(req.headers)) if (typeof value === 'string') headers.set(name, value)
         const response: Response = await GET(new Request(`http://localhost${req.originalUrl}`, { headers }))

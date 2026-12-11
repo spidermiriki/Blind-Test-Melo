@@ -1177,6 +1177,8 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
   text-align: left;
 }
 
+.clip-problem { color: #ff8f8f; font-size: 0.82rem; }
+
 /* Séance interrompue, à reprendre */
 .resume-box {
   padding: 14px 16px;

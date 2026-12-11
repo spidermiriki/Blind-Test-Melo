@@ -38,6 +38,25 @@ export function decodeEntities(text: string): string {
   })
 }
 
+/** Ce que YouTube Data API renvoie d'utile sur une vidéo (parties status et contentDetails). */
+export interface VideoStatus {
+  status?: { embeddable?: boolean }
+  contentDetails?: {
+    contentRating?: { ytRating?: string }
+    regionRestriction?: { allowed?: string[]; blocked?: string[] }
+  }
+}
+
+/** Pourquoi une vidéo ne pourra pas être lue en partie, ou null si elle le sera. */
+export function playabilityProblem(video: VideoStatus | undefined, country = 'FR'): string | null {
+  if (!video) return 'Vidéo introuvable : supprimée ou privée.'
+  if (video.status?.embeddable === false) return 'Son propriétaire interdit de la lire sur un autre site.'
+  if (video.contentDetails?.contentRating?.ytRating === 'ytAgeRestricted') return 'Limitée par l’âge : YouTube refuse de la lire en dehors de son site.'
+  const region = video.contentDetails?.regionRestriction
+  if (region?.blocked?.includes(country) || (region?.allowed && !region.allowed.includes(country))) return 'Bloquée en France.'
+  return null
+}
+
 /** 83.5 → « 1:23 » */
 export function formatTime(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds))

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { editDistance, isAnswerCorrect, normalize } from './answers'
 import { MAX_POINTS, MIN_POINTS, pointsFor } from './scoring'
 import { CACHE_MS, MAX_SEARCHES, cachedSearch, rememberSearch } from './searchCache'
-import { decodeEntities, extractYouTubeId, formatTime, looksLikeVideoLink, parseIsoDuration } from './youtube'
+import { decodeEntities, extractYouTubeId, formatTime, looksLikeVideoLink, parseIsoDuration, playabilityProblem } from './youtube'
 
 describe('réponses', () => {
   it('ignore accents, majuscules, ponctuation et article de tête', () => {
@@ -83,6 +83,16 @@ describe('YouTube', () => {
     expect(parseIsoDuration('PT45S')).toBe(45)
     expect(parseIsoDuration('n’importe quoi')).toBe(0)
     expect(decodeEntities('Don&#39;t Stop &amp; &quot;Go&quot; &#x2764;')).toBe('Don\'t Stop & "Go" ❤')
+  })
+
+  it('repère les vidéos qui ne pourront pas être lues en partie', () => {
+    expect(playabilityProblem({ status: { embeddable: true }, contentDetails: {} })).toBeNull()
+    expect(playabilityProblem(undefined)).toMatch(/introuvable/)
+    expect(playabilityProblem({ status: { embeddable: false } })).toMatch(/interdit/)
+    expect(playabilityProblem({ contentDetails: { contentRating: { ytRating: 'ytAgeRestricted' } } })).toMatch(/âge/)
+    expect(playabilityProblem({ contentDetails: { regionRestriction: { blocked: ['DE', 'FR'] } } })).toMatch(/France/)
+    expect(playabilityProblem({ contentDetails: { regionRestriction: { allowed: ['US'] } } })).toMatch(/France/)
+    expect(playabilityProblem({ contentDetails: { regionRestriction: { blocked: ['DE'] } } })).toBeNull()
   })
 
   it('resservit une recherche déjà faite sans repasser par YouTube', () => {
