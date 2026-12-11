@@ -2,7 +2,8 @@
    La clé d'API reste ici, côté serveur : elle n'est jamais envoyée au navigateur.
    Seuls les admins connectés peuvent chercher, pour protéger le quota quotidien. */
 
-import { decodeEntities, parseIsoDuration } from '../src/lib/youtube'
+// Extension .js obligatoire : en production, Node charge les modules ES sans les deviner.
+import { decodeEntities, parseIsoDuration } from '../src/lib/youtube.js'
 
 const SEARCH_URL = 'https://www.googleapis.com/youtube/v3/search'
 const VIDEOS_URL = 'https://www.googleapis.com/youtube/v3/videos'
