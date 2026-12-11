@@ -40,6 +40,21 @@ export function allowedTypos(length: number): number {
   return 3
 }
 
+type Answers = { answer: string; accepted_answers: string[] }
+
+function answerKeys(clip: Answers): string[] {
+  return [clip.answer, ...clip.accepted_answers].map(normalize).filter(Boolean)
+}
+
+/**
+ * Deux extraits de la même œuvre ont au moins une réponse acceptée en commun :
+ * « Jojo partie 2 » et « Jojo partie 4 » acceptent tous les deux « jojo ».
+ */
+export function sameWork(a: Answers, b: Answers): boolean {
+  const keys = new Set(answerKeys(a))
+  return answerKeys(b).some((key) => keys.has(key))
+}
+
 const withoutSpaces = (text: string) => text.replace(/ /g, '')
 
 /** Vrai si `submitted` correspond à l'une des réponses acceptées, fautes de frappe comprises. */

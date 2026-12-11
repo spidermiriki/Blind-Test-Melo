@@ -1,4 +1,4 @@
-import { normalize } from './answers'
+import { normalize, sameWork } from './answers'
 import type { Category, Clip } from './types'
 
 export const OPTION_COUNT = 4
@@ -63,23 +63,20 @@ function shuffle<T>(items: T[], random: () => number): T[] {
  * puis dans la réserve de titres connus. Jamais deux propositions équivalentes.
  */
 export function pickOptions(clip: Clip, pool: Clip[], random: () => number = Math.random): string[] {
-  const taken = new Set([clip.answer, ...clip.accepted_answers].map(normalize))
-  const options = [clip.answer]
+  const chosen: { answer: string; accepted_answers: string[] }[] = [clip]
+  const asTitle = (title: string) => ({ answer: title, accepted_answers: [] })
 
+  // Une seule proposition par œuvre : pas deux JoJo parmi les 4 réponses.
   const candidates = [
-    ...shuffle(pool.filter((c) => c.id !== clip.id && c.category === clip.category).map((c) => c.answer), random),
-    ...shuffle(pool.filter((c) => c.id !== clip.id && c.category !== clip.category).map((c) => c.answer), random),
-    ...shuffle(FALLBACK_TITLES[clip.category], random),
-    ...shuffle(FALLBACK_TITLES.autre, random),
+    ...shuffle(pool.filter((c) => c.id !== clip.id && c.category === clip.category), random),
+    ...shuffle(pool.filter((c) => c.id !== clip.id && c.category !== clip.category), random),
+    ...shuffle(FALLBACK_TITLES[clip.category], random).map(asTitle),
+    ...shuffle(FALLBACK_TITLES.autre, random).map(asTitle),
   ]
 
   for (const candidate of candidates) {
-    if (options.length === OPTION_COUNT) break
-    const key = normalize(candidate)
-    if (key && !taken.has(key)) {
-      taken.add(key)
-      options.push(candidate)
-    }
+    if (chosen.length === OPTION_COUNT) break
+    if (normalize(candidate.answer) && !chosen.some((c) => sameWork(c, candidate))) chosen.push(candidate)
   }
-  return shuffle(options, random)
+  return shuffle(chosen.map((c) => c.answer), random)
 }
