@@ -1,4 +1,4 @@
-import { isAnswerCorrect, normalize } from './answers'
+import { isAnswerCorrect, sameWork } from './answers'
 import { allAnswers } from './clipForm'
 import { pickOptions } from './distractors'
 import { pointsFor } from './scoring'
@@ -85,13 +85,10 @@ export function buildRounds(
 ): Round[] {
   const fresh = shuffle(clips.filter((c) => !alreadyPlayed.has(c.id)), random)
   const replays = shuffle(clips.filter((c) => alreadyPlayed.has(c.id)), random)
-  const seen = new Set<string>()
-  const oneByWork = [...fresh, ...replays].filter((clip) => {
-    const work = normalize(clip.answer)
-    if (seen.has(work)) return false
-    seen.add(work)
-    return true
-  })
+  const oneByWork: Clip[] = []
+  for (const clip of [...fresh, ...replays]) {
+    if (!oneByWork.some((kept) => sameWork(kept, clip))) oneByWork.push(clip)
+  }
   return oneByWork.slice(0, Math.max(1, Math.min(count, MAX_ROUNDS))).map((clip) => ({
     clip,
     options: mode === 'qcm' ? pickOptions(clip, clips, random) : null,

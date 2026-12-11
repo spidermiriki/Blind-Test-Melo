@@ -79,6 +79,20 @@ describe('partie', () => {
     }
   })
 
+  it('reconnaît une même œuvre par une réponse acceptée commune', () => {
+    const jojo = [
+      clip('Jojo partie 4 chase', 'anime', ['jojo', 'crazy diamond']),
+      clip('Jojo partie 5 Steel Ball Run', 'anime', ['jojo', 'sbr']),
+      clip('Jojo partie 2', 'anime', ['jojo']),
+    ]
+    const pool = [...jojo, clip('Naruto'), clip('Bleach'), clip('Death Note')]
+    for (let i = 0; i < 20; i++) {
+      expect(buildRounds(pool, 10, 'saisie').filter((r) => r.clip.answer.startsWith('Jojo'))).toHaveLength(1)
+      expect(pickOptions(clip('Naruto'), pool).filter((o) => o.startsWith('Jojo')).length).toBeLessThanOrEqual(1)
+      expect(pickOptions(jojo[0], pool).filter((o) => o.startsWith('Jojo'))).toEqual([jojo[0].answer])
+    }
+  })
+
   it('note les réponses selon le mode et la rapidité', () => {
     const round = { clip: clip('One Piece', 'anime', ['OP']), options: null }
     expect(scoreAnswer(round, 'one pice', 0)).toEqual({ correct: true, points: 1000 })
