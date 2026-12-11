@@ -4,8 +4,7 @@ import { CinemaCurtain } from '../components/CinemaCurtain'
 import { FilmGrain } from '../components/FilmGrain'
 import { Icon } from '../components/Icon'
 import { Marquee } from '../components/Marquee'
-
-export const ROOM_CODE_LENGTH = 4
+import { ROOM_CODE_LENGTH } from '../lib/room'
 
 export function Home() {
   const navigate = useNavigate()

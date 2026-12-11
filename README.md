@@ -34,6 +34,19 @@ npm run dev
 
 Tout le monde peut lire les packs publiés ; seuls les admins peuvent créer ou modifier des packs (règles RLS).
 
+## Jouer
+
+1. Sur l'écran de la salle (TV, ordinateur) : **Lancer une partie**, choisir les packs, le mode (QCM ou réponse libre) et le nombre de manches, puis **Ouvrir la salle**.
+2. Les joueurs scannent le QR code ou entrent le code à 4 lettres sur la page d'accueil, depuis leur téléphone.
+3. **Lancer la séance** : à chaque manche, l'extrait se joue rideau fermé, les joueurs répondent sur leur téléphone, puis le rideau s'ouvre sur la vidéo.
+
+Seuls les packs **publiés** apparaissent dans les réglages de la partie.
+
+## Mise en ligne (Vercel)
+
+Le projet Vercel est relié au dépôt GitHub : chaque fusion dans `main` met le site à jour.
+Variables à définir dans Vercel : `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` (clé publique « publishable »).
+
 ## Tests
 
 ```bash

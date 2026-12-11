@@ -1,0 +1,241 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import { FilmGrain } from '../../components/FilmGrain'
+import { Icon } from '../../components/Icon'
+import { ranking, type Snapshot } from '../../lib/game'
+import type { Feedback } from '../../lib/hostGame'
+import { HOST_KEY, openRoomChannel, presentKeys, send, type HostEvents } from '../../lib/realtime'
+import { cleanName, MAX_NAME_LENGTH, playerIdentity, rememberName } from '../../lib/room'
+import { CATEGORIES } from '../../lib/types'
+
+/** Téléphone d'un joueur : pseudo, puis la partie. */
+export function PlayerPage() {
+  const code = (useParams().code ?? '').toUpperCase()
+  const [name, setName] = useState(() => rememberName())
+  const [joined, setJoined] = useState(false)
+
+  function join(event: FormEvent) {
+    event.preventDefault()
+    const clean = cleanName(name)
+    if (!clean) return
+    rememberName(clean)
+    setName(clean)
+    setJoined(true)
+  }
+
+  if (joined) return <PlayerGame code={code} name={name} />
+
+  return (
+    <main className="stage stage-player">
+      <FilmGrain />
+      <form className="panel stack" onSubmit={join}>
+        <p className="muted">Salle</p>
+        <div className="room-code room-code-small">{code}</div>
+        <h2>Ton pseudo</h2>
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_NAME_LENGTH} placeholder="Ex. Melo" autoFocus aria-label="Pseudo" />
+        <button className="btn btn-gold btn-block" type="submit" disabled={!cleanName(name)}><Icon name="join" /> Entrer dans la salle</button>
+        <Link to="/" className="footer-link">Retour à l’accueil</Link>
+      </form>
+    </main>
+  )
+}
+
+function PlayerGame({ code, name }: { code: string; name: string }) {
+  const id = useMemo(() => playerIdentity(), [])
+  const channelRef = useRef<RealtimeChannel | null>(null)
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
+  const [deadline, setDeadline] = useState(0) // fin du chrono, selon l'horloge du téléphone
+  const [hostOnline, setHostOnline] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [, tick] = useState(0)
+
+  // Ce que le joueur a fait pendant la manche en cours
+  const [choice, setChoice] = useState<string | null>(null)
+  const [text, setText] = useState('')
+  const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const roundIndex = snapshot?.question?.index ?? snapshot?.reveal?.index ?? 0
+
+  useEffect(() => {
+    let channel: RealtimeChannel
+    try {
+      channel = openRoomChannel(code, id)
+    } catch (e) {
+      setError((e as Error).message)
+      return
+    }
+    channelRef.current = channel
+    const hello = () => send(channel, 'hello', { id, name })
+
+    channel
+      .on('broadcast', { event: 'snapshot' }, ({ payload }: { payload: HostEvents['snapshot'] }) => {
+        setSnapshot(payload.snapshot)
+        setNotice(payload.notice)
+        if (payload.snapshot.question) setDeadline(Date.now() + payload.snapshot.question.remainingMs)
+        // L'écran de la salle ne nous connaît pas (il vient d'ouvrir, ou nous a perdus) : on se présente.
+        if (!payload.snapshot.players.some((p) => p.id === id)) hello()
+      })
+      .on('broadcast', { event: 'feedback' }, ({ payload }: { payload: HostEvents['feedback'] }) => {
+        if (payload.playerId === id) setFeedback(payload)
+      })
+      .on('presence', { event: 'sync' }, () => setHostOnline(presentKeys(channel).has(HOST_KEY)))
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          channel.track({ name })
+          hello()
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setError('Connexion impossible. Vérifie ta connexion internet.')
+        }
+      })
+
+    return () => { channel.unsubscribe() }
+  }, [code, id, name])
+
+  // Nouvelle manche : on efface la réponse précédente.
+  useEffect(() => {
+    setChoice(null)
+    setText('')
+    setFeedback(null)
+  }, [roundIndex])
+
+  // Le chrono avance à l'écran pendant les manches.
+  const phase = snapshot?.phase
+  useEffect(() => {
+    if (phase !== 'question') return
+    const timer = setInterval(() => tick((t) => t + 1), 200)
+    return () => clearInterval(timer)
+  }, [phase])
+
+  function answer(value: string) {
+    const channel = channelRef.current
+    if (!channel || !snapshot?.question) return
+    send(channel, 'answer', { id, index: snapshot.question.index, value })
+  }
+
+  function pick(option: string) {
+    if (choice) return
+    setChoice(option)
+    answer(option)
+  }
+
+  function submitText(event: FormEvent) {
+    event.preventDefault()
+    if (!text.trim() || feedback?.correct) return
+    setFeedback(null)
+    answer(text.trim())
+  }
+
+  const me = snapshot?.players.find((p) => p.id === id)
+  const ranked = snapshot ? ranking(snapshot.players) : []
+  const rank = ranked.findIndex((p) => p.id === id) + 1
+  const question = snapshot?.question
+  const remaining = question ? Math.max(0, deadline - Date.now()) : 0
+
+  return (
+    <main className="stage stage-player">
+      <FilmGrain />
+      <header className="player-header">
+        <span>Salle <strong>{code}</strong></span>
+        <span>{name}{me ? ` · ${me.score} pts` : ''}</span>
+      </header>
+
+      {error && <p className="notice">{error}</p>}
+
+      {!error && (!snapshot || !hostOnline) && (
+        <section className="panel stack">
+          <h2>{snapshot ? 'L’écran de la salle s’est déconnecté' : 'Connexion à la salle…'}</h2>
+          <p className="muted">{snapshot ? 'Attends qu’il revienne : ta place et tes points sont gardés.' : `Vérifie que le code ${code} est le bon et que la salle est ouverte.`}</p>
+        </section>
+      )}
+
+      {snapshot && hostOnline && (
+        <>
+          {notice && <p className="notice">{notice}</p>}
+
+          {phase === 'lobby' && (
+            <section className="panel stack">
+              <h2>Tu es dans la salle</h2>
+              <p className="muted">La séance va bientôt commencer. Regarde l’écran !</p>
+              <ul className="player-chips">
+                {snapshot.players.filter((p) => p.online).map((p) => <li key={p.id} className={p.id === id ? 'me' : ''}>{p.name}</li>)}
+              </ul>
+            </section>
+          )}
+
+          {phase === 'countdown' && (
+            <section className="panel stack">
+              <p className="muted">Manche {question?.index ?? ''}{question ? ` / ${question.total}` : ''}</p>
+              <div className="countdown countdown-small" key={snapshot.countdown}>{snapshot.countdown || '…'}</div>
+              <p className="muted">Écoute bien…</p>
+            </section>
+          )}
+
+          {phase === 'question' && question && (
+            <section className="panel stack">
+              <div className="row row-between">
+                <span className="category-tag">{CATEGORIES[question.category]}</span>
+                <span className="muted">Manche {question.index} / {question.total}</span>
+              </div>
+              <div className="timer-bar"><span style={{ width: `${(remaining / question.durationMs) * 100}%` }} /></div>
+
+              {question.options ? (
+                <div className="options">
+                  {question.options.map((option, i) => (
+                    <button
+                      key={option}
+                      className={`option option-${i}${choice === option ? ' option-picked' : ''}`}
+                      onClick={() => pick(option)}
+                      disabled={!!choice}
+                    >
+                      <span className="option-letter">{String.fromCharCode(65 + i)}</span>
+                      {option}
+                    </button>
+                  ))}
+                  {choice && <p className="muted">Réponse envoyée. Verdict à la révélation !</p>}
+                </div>
+              ) : feedback?.correct ? (
+                <div className="verdict verdict-ok">Trouvé ! <strong>+{feedback.points}</strong></div>
+              ) : (
+                <form className="stack" onSubmit={submitText}>
+                  <input
+                    className={`input${feedback && !feedback.correct ? ' input-wrong' : ''}`}
+                    value={text}
+                    onChange={(e) => { setText(e.target.value); setFeedback(null) }}
+                    placeholder="Titre de l’œuvre"
+                    aria-label="Ta réponse"
+                    autoComplete="off"
+                    autoFocus
+                  />
+                  {feedback && !feedback.correct && <p className="verdict verdict-ko">Raté, réessaie !</p>}
+                  <button className="btn btn-gold btn-block" type="submit" disabled={!text.trim()}>Valider</button>
+                </form>
+              )}
+            </section>
+          )}
+
+          {phase === 'reveal' && snapshot.reveal && (
+            <section className="panel stack">
+              <p className="muted">C’était</p>
+              <h2>{snapshot.reveal.answer}</h2>
+              {snapshot.reveal.results[id]?.correct
+                ? <div className="verdict verdict-ok">Bien joué ! <strong>+{snapshot.reveal.results[id].points}</strong></div>
+                : <div className="verdict verdict-ko">Pas cette fois…</div>}
+              {rank > 0 && <p className="muted">Tu es <strong>{rank}{rank === 1 ? 'er' : 'e'}</strong> sur {ranked.length}</p>}
+            </section>
+          )}
+
+          {phase === 'podium' && (
+            <section className="panel stack">
+              <h2>Fin de la séance</h2>
+              {rank > 0 && <div className="verdict verdict-ok">Tu finis <strong>{rank}{rank === 1 ? 'er' : 'e'}</strong> avec {me?.score ?? 0} pts</div>}
+              <ol className="mini-scores">
+                {ranked.slice(0, 5).map((p) => <li key={p.id} className={p.id === id ? 'found' : ''}><span>{p.name}</span><span /><strong>{p.score}</strong></li>)}
+              </ol>
+            </section>
+          )}
+        </>
+      )}
+    </main>
+  )
+}

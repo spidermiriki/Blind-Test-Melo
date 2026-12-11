@@ -1,0 +1,235 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import { CinemaCurtain } from '../../components/CinemaCurtain'
+import { FilmGrain } from '../../components/FilmGrain'
+import { Icon } from '../../components/Icon'
+import { QrCode } from '../../components/QrCode'
+import { useYouTubePlayer } from '../../components/useYouTubePlayer'
+import { ranking } from '../../lib/game'
+import { HostGame, type Media } from '../../lib/hostGame'
+import { HOST_KEY, openRoomChannel, presentKeys, send, type PlayerEvents } from '../../lib/realtime'
+import { cleanName, generateRoomCode, joinUrl } from '../../lib/room'
+import { CATEGORIES } from '../../lib/types'
+import type { GameSetup } from './HostSetup'
+
+const PLAY_TIMEOUT_MS = 10000 // au-delà, la vidéo est considérée comme illisible
+const YT_PLAYING = 1
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** L'écran de la salle pendant une partie : salle d'attente, manches, révélations, podium. */
+export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => void }) {
+  const code = useMemo(() => generateRoomCode(), [])
+  const playerBox = useRef<HTMLDivElement>(null)
+  const { player, ready } = useYouTubePlayer(playerBox)
+  const gameRef = useRef<HostGame | null>(null)
+  const channelRef = useRef<RealtimeChannel | null>(null)
+  const [, setVersion] = useState(0)
+  const [error, setError] = useState('')
+
+  // Le lecteur vidéo, piloté par le moteur de partie.
+  const media = useMemo<Media>(() => ({
+    async play(clip) {
+      const p = player.current
+      if (!p) return false
+      p.loadVideoById({ videoId: clip.youtube_id, startSeconds: Number(clip.start_seconds) })
+      const started = performance.now()
+      while (performance.now() - started < PLAY_TIMEOUT_MS) {
+        await wait(100)
+        if (p.getPlayerState() === YT_PLAYING) return true
+      }
+      p.pauseVideo()
+      return false
+    },
+    reveal(clip) {
+      player.current?.seekTo(Number(clip.start_seconds), true)
+      player.current?.playVideo()
+    },
+    stop() {
+      player.current?.pauseVideo()
+    },
+  }), [player])
+
+  useEffect(() => {
+    let channel: RealtimeChannel
+    try {
+      channel = openRoomChannel(code, HOST_KEY)
+    } catch (e) {
+      setError((e as Error).message)
+      return
+    }
+    channelRef.current = channel
+
+    const broadcast = () => {
+      const game = gameRef.current
+      if (game) send(channel, 'snapshot', { snapshot: game.snapshot(), notice: game.notice })
+    }
+    const game = new HostGame(
+      setup.clips,
+      { mode: setup.mode, rounds: setup.rounds },
+      media,
+      () => {
+        setVersion((v) => v + 1)
+        broadcast()
+      },
+      (feedback) => send(channel, 'feedback', feedback),
+    )
+    gameRef.current = game
+
+    channel
+      .on('broadcast', { event: 'hello' }, ({ payload }: { payload: PlayerEvents['hello'] }) => {
+        const name = cleanName(payload.name)
+        if (payload.id && name) game.join(payload.id, name)
+      })
+      .on('broadcast', { event: 'answer' }, ({ payload }: { payload: PlayerEvents['answer'] }) => {
+        game.answer(payload.id, payload.index, String(payload.value).slice(0, 120))
+      })
+      .on('presence', { event: 'sync' }, () => {
+        const keys = presentKeys(channel)
+        keys.delete(HOST_KEY)
+        game.setOnline(keys)
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          channel.track({ role: 'host' })
+          broadcast()
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setError('Connexion temps réel impossible. Vérifie ta connexion internet.')
+        }
+      })
+
+    return () => {
+      game.destroy()
+      channel.unsubscribe()
+    }
+  }, [code, setup, media])
+
+  // Le chrono à l'écran se met à jour pendant les manches.
+  const game = gameRef.current
+  const phase = game?.phase ?? 'lobby'
+  useEffect(() => {
+    if (phase !== 'question') return
+    const timer = setInterval(() => setVersion((v) => v + 1), 200)
+    return () => clearInterval(timer)
+  }, [phase])
+
+  const snapshot = game?.snapshot()
+  const players = snapshot ? ranking(snapshot.players) : []
+  const online = players.filter((p) => p.online)
+  const curtainOpen = phase === 'lobby' || phase === 'reveal'
+  const round = game?.round
+
+  return (
+    <main className="stage stage-host">
+      <FilmGrain />
+
+      {/* La vidéo est sur scène, cachée derrière le rideau pendant l'écoute. */}
+      <div className={`screen${phase === 'reveal' ? ' screen-on' : ''}`}>
+        <div ref={playerBox} className="player" />
+      </div>
+
+      <CinemaCurtain open={curtainOpen} />
+
+      <div className="hud">
+        <header className="hud-top">
+          <span className="hud-code">Salle <strong>{code}</strong></span>
+          {snapshot?.question && <span className="hud-round">Manche {snapshot.question.index} / {snapshot.question.total}</span>}
+          {phase === 'reveal' && snapshot?.reveal && <span className="hud-round">Manche {snapshot.reveal.index} / {game?.rounds.length}</span>}
+          <span className="hud-players">{online.length} joueur{online.length > 1 ? 's' : ''}</span>
+        </header>
+
+        {error && <p className="notice hud-notice">{error}</p>}
+        {game?.notice && <p className="notice hud-notice">{game.notice}</p>}
+
+        {phase === 'lobby' && (
+          <section className="lobby">
+            <div className="panel lobby-join stack">
+              <h2>Rejoignez la séance</h2>
+              <p className="muted">Scannez le QR code, ou allez sur <strong>{window.location.host}</strong> et entrez le code :</p>
+              <div className="room-code">{code}</div>
+              <QrCode value={joinUrl(code)} label={`QR code pour rejoindre la salle ${code}`} />
+            </div>
+            <div className="panel lobby-players stack">
+              <h2>Dans la salle <span className="count">{online.length}</span></h2>
+              {online.length === 0 && <p className="muted">En attente des premiers spectateurs…</p>}
+              <ul className="player-chips">
+                {online.map((p) => <li key={p.id}>{p.name}</li>)}
+              </ul>
+              <button className="btn btn-gold btn-block" disabled={online.length === 0 || !ready} onClick={() => game?.start()}>
+                <Icon name="play" /> {ready ? 'Lancer la séance' : 'Chargement du lecteur…'}
+              </button>
+              <button className="btn btn-ghost btn-block" onClick={onExit}><Icon name="back" /> Changer les réglages</button>
+            </div>
+          </section>
+        )}
+
+        {phase === 'countdown' && (
+          <div className="countdown" key={snapshot?.countdown}>
+            {snapshot?.countdown ? snapshot.countdown : <span className="countdown-loading">Silence, ça tourne…</span>}
+          </div>
+        )}
+
+        {phase === 'question' && snapshot?.question && round && (
+          <section className="question">
+            <span className="category-tag">{CATEGORIES[snapshot.question.category]}</span>
+            <div className="big-timer">{Math.ceil(snapshot.question.remainingMs / 1000)}</div>
+            <div className="timer-bar"><span style={{ width: `${(snapshot.question.remainingMs / snapshot.question.durationMs) * 100}%` }} /></div>
+            <p className="answered-count">{snapshot.answered.length} / {online.length} {setup.mode === 'qcm' ? 'ont répondu' : 'ont trouvé'}</p>
+            {round.options && (
+              <ol className="host-options">
+                {round.options.map((option, i) => <li key={option}><span>{String.fromCharCode(65 + i)}</span>{option}</li>)}
+              </ol>
+            )}
+            <button className="btn btn-ghost" onClick={() => game?.skip()}>Révéler maintenant</button>
+          </section>
+        )}
+
+        {phase === 'reveal' && snapshot?.reveal && (
+          <section className="reveal">
+            <div className="reveal-banner">
+              <span className="muted">C’était</span>
+              <strong>{snapshot.reveal.answer}</strong>
+            </div>
+            <ol className="mini-scores">
+              {players.slice(0, 5).map((p) => {
+                const result = snapshot.reveal!.results[p.id]
+                return (
+                  <li key={p.id} className={result?.correct ? 'found' : ''}>
+                    <span>{p.name}</span>
+                    <span>{result?.correct ? `+${result.points}` : ''}</span>
+                    <strong>{p.score}</strong>
+                  </li>
+                )
+              })}
+            </ol>
+            <button className="btn btn-gold" onClick={() => game?.skip()}>Manche suivante</button>
+          </section>
+        )}
+
+        {phase === 'podium' && (
+          <section className="podium">
+            <h2 className="podium-title">Fin de la séance</h2>
+            <ol className="podium-steps">
+              {players.slice(0, 3).map((p, i) => (
+                <li key={p.id} className={`step step-${i + 1}`}>
+                  <span className="step-name">{p.name}</span>
+                  <span className="step-score">{p.score} pts</span>
+                  <span className="step-block">{i + 1}</span>
+                </li>
+              ))}
+            </ol>
+            {players.length > 3 && (
+              <ol className="mini-scores" start={4}>
+                {players.slice(3).map((p) => <li key={p.id}><span>{p.name}</span><span /><strong>{p.score}</strong></li>)}
+              </ol>
+            )}
+            <div className="row">
+              <button className="btn btn-gold" onClick={() => game?.start()}><Icon name="play" /> Rejouer</button>
+              <button className="btn btn-ghost" onClick={() => game?.backToLobby()}>Salle d’attente</button>
+            </div>
+          </section>
+        )}
+      </div>
+    </main>
+  )
+}
