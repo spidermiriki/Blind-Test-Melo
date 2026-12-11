@@ -11,29 +11,32 @@ export const CATEGORIES = {
 
 export type Category = keyof typeof CATEGORIES
 
-export interface Pack {
-  id: string
-  title: string
-  description: string
-  is_published: boolean
-  created_at: string
+/**
+ * La question posée pendant l'écoute : elle annonce la catégorie, pour lever les doutes
+ * quand un même morceau existe dans plusieurs catégories (une chanson reprise dans un film…).
+ */
+export const CATEGORY_QUESTIONS: Record<Category, string> = {
+  anime: 'Quel animé ?',
+  musique: 'Quelle chanson ?',
+  disney: 'Quel Disney ?',
+  film: 'Quel film ?',
+  replique: 'De quel film vient cette réplique ?',
+  serie: 'Quelle série ?',
+  jeu: 'Quel jeu vidéo ?',
+  autre: 'Qu’est-ce que c’est ?',
 }
 
-export interface PackSummary extends Pack {
-  clip_count: number
-}
+export const ALL_CATEGORIES = Object.keys(CATEGORIES) as Category[]
 
-/** Un extrait : un moment d'une vidéo YouTube, avec la réponse à trouver. */
+/** Un extrait : un moment d'une vidéo YouTube, avec la réponse à trouver, rangé dans une catégorie. */
 export interface Clip {
   id: string
-  pack_id: string
   youtube_id: string
   start_seconds: number
   duration_seconds: number
   category: Category
   answer: string
   accepted_answers: string[]
-  position: number
 }
 
 /** Ce que l'admin remplit dans l'éditeur. */

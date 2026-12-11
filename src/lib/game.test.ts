@@ -8,24 +8,31 @@ import type { Category, Clip } from './types'
 let nextId = 0
 const clip = (answer: string, category: Category = 'anime', accepted: string[] = []): Clip => ({
   id: String(++nextId),
-  pack_id: 'p',
   youtube_id: 'dQw4w9WgXcQ',
   start_seconds: 0,
   duration_seconds: 20,
   category,
   answer,
   accepted_answers: accepted,
-  position: 0,
 })
 
 describe('QCM', () => {
-  it('propose 4 réponses distinctes, dont la bonne, même avec un tout petit pack', () => {
+  it('propose 4 réponses distinctes, dont la bonne, même avec une toute petite catégorie', () => {
     const jojo = clip('JoJo’s Bizarre Adventure', 'anime', ['Jojo'])
     const options = pickOptions(jojo, [jojo, clip('Naruto')])
     expect(options).toHaveLength(OPTION_COUNT)
     expect(options).toContain(jojo.answer)
     expect(new Set(options.map(normalize)).size).toBe(OPTION_COUNT)
     expect(options).toContain('Naruto') // d'abord les réponses de la même catégorie
+  })
+
+  it('en multi-catégorie, les pièges viennent de la même catégorie que l’extrait', () => {
+    // Le même morceau peut être une chanson (Musique) ou la bande-son d'un film (Film).
+    const taxi = clip('Taxi', 'film')
+    const pool = [taxi, clip('Pump It', 'musique'), clip('Titanic', 'film'), clip('Matrix', 'film'), clip('Gladiator', 'film')]
+    for (let i = 0; i < 20; i++) {
+      expect(pickOptions(taxi, pool)).not.toContain('Pump It')
+    }
   })
 
   it('pour une réplique, propose d’autres titres de films', () => {

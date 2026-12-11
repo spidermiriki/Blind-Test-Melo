@@ -7,7 +7,7 @@ import { ranking, type Snapshot } from '../../lib/game'
 import type { Feedback } from '../../lib/hostGame'
 import { HOST_KEY, openRoomChannel, presentKeys, send, type HostEvents } from '../../lib/realtime'
 import { cleanName, MAX_NAME_LENGTH, playerIdentity, rememberName } from '../../lib/room'
-import { CATEGORIES } from '../../lib/types'
+import { CATEGORY_QUESTIONS } from '../../lib/types'
 
 /** Téléphone d'un joueur : pseudo, puis la partie. */
 export function PlayerPage() {
@@ -183,6 +183,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
           {phase === 'countdown' && (
             <section className="panel stack">
               <p className="muted">Manche {question?.index ?? ''}{question ? ` / ${question.total}` : ''}</p>
+              {question && <p className="category-question category-question-small">{CATEGORY_QUESTIONS[question.category]}</p>}
               <div className="countdown countdown-small" key={snapshot.countdown}>{snapshot.countdown || '…'}</div>
               <p className="muted">Écoute bien…</p>
             </section>
@@ -190,10 +191,8 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
 
           {phase === 'question' && question && (
             <section className="panel stack">
-              <div className="row row-between">
-                <span className="category-tag">{CATEGORIES[question.category]}</span>
-                <span className="muted">Manche {question.index} / {question.total}</span>
-              </div>
+              <span className="muted">Manche {question.index} / {question.total}</span>
+              <p className="category-question category-question-small">{CATEGORY_QUESTIONS[question.category]}</p>
               <div className={`timer-bar${hurry ? ' timer-bar-hurry' : ''}`}><span style={{ width: `${(remaining / question.durationMs) * 100}%` }} /></div>
               {hurry && <div className="hurry-count" key={secondsLeft}>{secondsLeft}</div>}
 

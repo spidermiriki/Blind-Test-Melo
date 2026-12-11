@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom'
 import { CinemaCurtain } from '../../components/CinemaCurtain'
 import { FilmGrain } from '../../components/FilmGrain'
 import { Icon } from '../../components/Icon'
+import { countByCategory, listClips } from '../../lib/clips'
 import { MAX_ROUNDS, type Mode } from '../../lib/game'
-import { listClips, listPacks } from '../../lib/packs'
-import type { Clip, PackSummary } from '../../lib/types'
+import { ALL_CATEGORIES, CATEGORIES, type Category, type Clip } from '../../lib/types'
 
 export interface GameSetup {
   clips: Clip[]
@@ -15,31 +15,32 @@ export interface GameSetup {
 
 const DEFAULT_ROUNDS = 10
 
-/** Réglages de la partie : packs, mode de réponse et nombre de manches. */
+/** Réglages de la partie : catégories (une ou plusieurs), mode de réponse et nombre de manches. */
 export function HostSetup({ onReady }: { onReady: (setup: GameSetup) => void }) {
-  const [packs, setPacks] = useState<PackSummary[] | null>(null)
-  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [counts, setCounts] = useState<Partial<Record<Category, number>> | null>(null)
+  const [selected, setSelected] = useState<Set<Category>>(new Set())
   const [mode, setMode] = useState<Mode>('qcm')
   const [rounds, setRounds] = useState(DEFAULT_ROUNDS)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    listPacks()
-      .then((all) => setPacks(all.filter((p) => p.clip_count > 0)))
-      .catch((e: Error) => setError(e.message))
+    countByCategory().then(setCounts).catch((e: Error) => setError(e.message))
   }, [])
 
+  // Seules les catégories qui ont des extraits sont proposées.
+  const playable = ALL_CATEGORIES.filter((c) => (counts?.[c] ?? 0) > 0)
   const available = useMemo(
-    () => (packs ?? []).filter((p) => selected.has(p.id)).reduce((sum, p) => sum + p.clip_count, 0),
-    [packs, selected],
+    () => [...selected].reduce((sum, c) => sum + (counts?.[c] ?? 0), 0),
+    [counts, selected],
   )
   const maxRounds = Math.min(available, MAX_ROUNDS)
+  const allSelected = playable.length > 0 && playable.every((c) => selected.has(c))
 
-  function toggle(id: string) {
+  function toggle(category: Category) {
     const next = new Set(selected)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
+    if (next.has(category)) next.delete(category)
+    else next.add(category)
     setSelected(next)
   }
 
@@ -47,7 +48,7 @@ export function HostSetup({ onReady }: { onReady: (setup: GameSetup) => void }) 
     setLoading(true)
     setError('')
     try {
-      const clips = (await Promise.all([...selected].map(listClips))).flat()
+      const clips = await listClips([...selected])
       onReady({ clips, mode, rounds: Math.min(rounds, clips.length) })
     } catch (e) {
       setError((e as Error).message)
@@ -64,23 +65,31 @@ export function HostSetup({ onReady }: { onReady: (setup: GameSetup) => void }) 
         <h2>Préparer la séance</h2>
 
         <div className="field">
-          <span>Les packs</span>
-          {packs === null && !error && <p className="muted">Chargement…</p>}
-          {packs?.length === 0 && <p className="muted">Aucun pack publié pour l’instant.</p>}
-          <div className="tickets">
-            {packs?.map((pack) => (
+          <div className="row row-between">
+            <span>Les catégories</span>
+            {playable.length > 1 && (
+              <button type="button" className="btn btn-ghost btn-small" onClick={() => setSelected(allSelected ? new Set() : new Set(playable))}>
+                {allSelected ? 'Aucune' : 'Toutes'}
+              </button>
+            )}
+          </div>
+          {counts === null && !error && <p className="muted">Chargement…</p>}
+          {counts && playable.length === 0 && <p className="muted">Aucun extrait pour l’instant : ajoute-en depuis l’espace admin.</p>}
+          <div className="tickets tickets-grid">
+            {playable.map((category) => (
               <button
-                key={pack.id}
+                key={category}
                 type="button"
-                className={`ticket${selected.has(pack.id) ? ' ticket-on' : ''}`}
-                onClick={() => toggle(pack.id)}
-                aria-pressed={selected.has(pack.id)}
+                className={`ticket${selected.has(category) ? ' ticket-on' : ''}`}
+                onClick={() => toggle(category)}
+                aria-pressed={selected.has(category)}
               >
-                <strong>{pack.title}</strong>
-                <span>{pack.clip_count} extrait{pack.clip_count > 1 ? 's' : ''}{pack.is_published ? '' : ' · brouillon'}</span>
+                <strong>{CATEGORIES[category]}</strong>
+                <span>{counts?.[category]} extrait{(counts?.[category] ?? 0) > 1 ? 's' : ''}</span>
               </button>
             ))}
           </div>
+          {selected.size > 1 && <p className="hint muted">La catégorie de chaque extrait sera annoncée pendant qu’on devine.</p>}
         </div>
 
         <div className="field">

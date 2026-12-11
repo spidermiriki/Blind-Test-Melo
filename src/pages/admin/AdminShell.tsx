@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { CinemaCurtain } from '../../components/CinemaCurtain'
 import { FilmGrain } from '../../components/FilmGrain'
 import { Icon } from '../../components/Icon'
-import { isAdmin } from '../../lib/packs'
+import { isAdmin } from '../../lib/clips'
 import { supabase } from '../../lib/supabase'
 
 type Access = 'unconfigured' | 'loading' | 'signed-out' | 'not-admin' | 'admin'

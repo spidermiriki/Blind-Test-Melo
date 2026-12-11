@@ -10,7 +10,7 @@ import { ranking } from '../../lib/game'
 import { COUNTDOWN_SECONDS, HostGame, type Media } from '../../lib/hostGame'
 import { HOST_KEY, openRoomChannel, presentKeys, send, type PlayerEvents } from '../../lib/realtime'
 import { cleanName, generateRoomCode, joinUrl } from '../../lib/room'
-import { CATEGORIES } from '../../lib/types'
+import { CATEGORY_QUESTIONS } from '../../lib/types'
 import type { GameSetup } from './HostSetup'
 
 const PLAY_TIMEOUT_MS = 10000 // au-delà, la vidéo est considérée comme illisible
@@ -201,14 +201,18 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
         )}
 
         {phase === 'countdown' && (
-          <div className="countdown" key={snapshot?.countdown}>
-            {snapshot?.countdown ? snapshot.countdown : <span className="countdown-loading">Silence, ça tourne…</span>}
+          <div className="countdown-wrap">
+            {/* La catégorie est annoncée avant même que le son démarre. */}
+            {snapshot?.question && <p className="category-question">{CATEGORY_QUESTIONS[snapshot.question.category]}</p>}
+            <div className="countdown" key={snapshot?.countdown}>
+              {snapshot?.countdown ? snapshot.countdown : <span className="countdown-loading">Silence, ça tourne…</span>}
+            </div>
           </div>
         )}
 
         {phase === 'question' && snapshot?.question && round && (
           <section className="question">
-            <span className="category-tag">{CATEGORIES[snapshot.question.category]}</span>
+            <p className="category-question">{CATEGORY_QUESTIONS[snapshot.question.category]}</p>
             <div className={`big-timer${secondsLeft !== null && secondsLeft <= 3 ? ' big-timer-hurry' : ''}`} key={secondsLeft}>{secondsLeft}</div>
             <div className="timer-bar"><span style={{ width: `${(snapshot.question.remainingMs / snapshot.question.durationMs) * 100}%` }} /></div>
             <p className="answered-count">{snapshot.answered.length} / {online.length} {setup.mode === 'qcm' ? 'ont répondu' : 'ont trouvé'}</p>

@@ -1104,3 +1104,41 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
 
 @keyframes leader-sweep { to { --sweep: 360deg; } }
 @keyframes projector-flicker { 50% { opacity: 0; } }
+
+/* --- Catégories --------------------------------------------------------------------- */
+
+/* La question annonce la catégorie en grand : on sait quoi chercher (chanson ? film ?) */
+.category-question {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  line-height: 1.1;
+  color: var(--gold);
+  text-align: center;
+  text-shadow: 0 0 22px rgba(232, 193, 90, 0.55), 0 2px 8px #000;
+}
+.category-question-small { font-size: clamp(1.5rem, 7vw, 2rem); }
+
+.countdown-wrap { margin-top: 12vh; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.countdown-wrap .countdown { margin-top: 0; }
+
+.tickets-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+
+.admin-title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(1.8rem, 5vw, 2.6rem);
+  color: var(--gold);
+}
+
+.category-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+}
+.category-card { padding: 18px 20px; text-decoration: none; }
+.category-card strong { font-family: var(--display); font-weight: 400; font-size: 1.4rem; }
