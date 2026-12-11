@@ -151,6 +151,15 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
           <div ref={playerBox} className="player" />
           {/* Toile de projection par-dessus l'image (et aucun clic possible sur la vidéo) */}
           <div className="screen-texture" aria-hidden="true" />
+          {/* Bandeau d'info façon journal télé, dans l'image, une fois l'écran dévoilé */}
+          {phase === 'reveal' && snapshot?.reveal && round && (
+            <div className="lower-third" key={snapshot.reveal.index}>
+              <div className="lower-third-bar">
+                <span className="lower-third-label">C’était</span>
+                <strong className="lower-third-title">{snapshot.reveal.answer}</strong>
+              </div>
+            </div>
+          )}
         </div>
       </div>
       <div className={`projector-beam${phase === 'reveal' ? ' projector-beam-on' : ''}`} aria-hidden="true" />
@@ -213,15 +222,11 @@ export function HostRoom({ setup, onExit }: { setup: GameSetup; onExit: () => vo
 
         {phase === 'reveal' && snapshot?.reveal && (
           <section className="reveal">
-            <div className="reveal-banner">
-              <span className="muted">C’était</span>
-              <strong>{snapshot.reveal.answer}</strong>
-            </div>
             <ol className="mini-scores">
               {players.slice(0, 5).map((p, i) => {
                 const result = snapshot.reveal!.results[p.id]
                 return (
-                  <li key={p.id} className={result?.correct ? 'found' : ''} style={{ animationDelay: `${0.9 + i * 0.12}s` }}>
+                  <li key={p.id} className={result?.correct ? 'found' : ''} style={{ animationDelay: `${3.6 + i * 0.12}s` }}>
                     <span>{p.name}</span>
                     <span>{result?.correct ? `+${result.points}` : ''}</span>
                     <strong>{p.score}</strong>
