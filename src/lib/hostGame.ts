@@ -7,6 +7,7 @@ import {
   ANSWER_MS, buildRounds, gameStats, revealMs, scoreAnswer, shuffleIntoTeams, smallestTeam, teamScores,
   type Mode, type Phase, type PlayedRound, type PlayerScore, type RevealInfo, type Round, type RoundResult, type Snapshot,
 } from './game'
+import { cleanName } from './room'
 import { FINAL_MULTIPLIER, isFinalRound, streakBonus } from './scoring'
 import type { Clip } from './types'
 
@@ -37,6 +38,7 @@ export interface GameState {
   rounds: { clipId: string; options: string[] | null }[]
   resumeAt: number // indice de la manche à rejouer
   played?: PlayedRound[]
+  teamNames?: (string | null)[]
 }
 
 export class HostGame {
@@ -57,6 +59,8 @@ export class HostGame {
   private streaks = new Map<string, number>()
   /** Manches terminées, pour les statistiques du podium. */
   private played: PlayedRound[] = []
+  /** Noms choisis par les équipes (null : nom de leur couleur). */
+  private teamNames: (string | null)[] = []
 
   constructor(
     private readonly clips: Clip[],
@@ -97,6 +101,21 @@ export class HostGame {
     const player = this.players.get(id)
     if (!player || !this.teamsOpen || !Number.isInteger(team) || team < 0 || team >= this.teamCount) return
     player.team = team
+    this.onChange()
+  }
+
+  /**
+   * Un membre renomme son équipe (vide : retour au nom de sa couleur).
+   * Refusé si une autre équipe porte déjà ce nom.
+   */
+  renameTeam(playerId: string, name: string) {
+    const team = this.players.get(playerId)?.team
+    if (team == null || !this.teamsOpen) return
+    const clean = cleanName(name)
+    const taken = teamScores([], this.teamCount, this.teamNames)
+      .some((t) => t.id !== team && t.name.toLowerCase() === clean.toLowerCase())
+    if (taken) return
+    this.teamNames[team] = clean || null
     this.onChange()
   }
 
@@ -152,6 +171,7 @@ export class HostGame {
       rounds: this.rounds.map((r) => ({ clipId: r.clip.id, options: r.options })),
       resumeAt,
       played: this.played,
+      teamNames: this.teamNames,
     }
   }
 
@@ -167,6 +187,7 @@ export class HostGame {
       this.streaks.set(id, streak)
     }
     this.played = state.played ?? []
+    this.teamNames = state.teamNames ?? []
     this.pendingResume = resumeAt < this.rounds.length ? resumeAt : null
     this.onChange()
   }
@@ -247,7 +268,7 @@ export class HostGame {
           }
         : null,
       stats: this.phase === 'podium' ? gameStats(this.played, [...this.players.values()]) : null,
-      teams: this.teamCount ? teamScores([...this.players.values()], this.teamCount) : null,
+      teams: this.teamCount ? teamScores([...this.players.values()], this.teamCount, this.teamNames) : null,
       teamsOpen: this.teamsOpen,
     }
   }

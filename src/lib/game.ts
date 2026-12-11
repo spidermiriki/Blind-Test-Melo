@@ -23,7 +23,7 @@ export interface PlayerScore {
   team?: number | null     // en mode équipes : indice dans TEAM_NAMES
 }
 
-/** Les équipes possibles, dans l'ordre (chacune a sa couleur à l'écran). */
+/** Les équipes possibles, dans l'ordre (chacune a sa couleur à l'écran) : leur nom tant qu'elles n'en ont pas choisi. */
 export const TEAM_NAMES = ['Velours', 'Laiton', 'Émeraude', 'Saphir'] as const
 export const MIN_TEAMS = 2
 export const MAX_TEAMS = TEAM_NAMES.length
@@ -175,14 +175,14 @@ export function gameStats(played: PlayedRound[], players: { id: string; name: st
 /**
  * Score des équipes : la moyenne des points de leurs membres, pour qu'une équipe
  * plus nombreuse ne soit pas avantagée. Classées de la meilleure à la moins bonne,
- * les équipes vides en dernier.
+ * les équipes vides en dernier. `names` : noms choisis par les équipes (sinon celui de leur couleur).
  */
-export function teamScores(players: PlayerScore[], teamCount: number): TeamScore[] {
+export function teamScores(players: PlayerScore[], teamCount: number, names: (string | null)[] = []): TeamScore[] {
   return TEAM_NAMES.slice(0, teamCount)
-    .map((name, id) => {
+    .map((color, id) => {
       const members = players.filter((p) => p.team === id)
       const total = members.reduce((sum, p) => sum + p.score, 0)
-      return { id, name, score: members.length ? Math.round(total / members.length) : 0, members: members.length }
+      return { id, name: names[id] || color, score: members.length ? Math.round(total / members.length) : 0, members: members.length }
     })
     .sort((a, b) => Number(b.members > 0) - Number(a.members > 0) || b.score - a.score || a.id - b.id)
 }

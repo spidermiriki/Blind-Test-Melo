@@ -1,14 +1,19 @@
-import { TEAM_NAMES, type PlayerScore, type TeamScore } from '../lib/game'
+import type { PlayerScore, TeamScore } from '../lib/game'
+
+/** Nom d'une équipe (celui qu'elle a choisi, sinon celui de sa couleur). */
+export function teamName(teams: TeamScore[] | null | undefined, id: number | null | undefined): string {
+  return teams?.find((t) => t.id === id)?.name ?? ''
+}
 
 /** Les joueurs connectés, rangés par équipe (salle d'attente de l'écran de la salle). */
-export function TeamColumns({ players, teamCount }: { players: PlayerScore[]; teamCount: number }) {
+export function TeamColumns({ players, teams }: { players: PlayerScore[]; teams: TeamScore[] }) {
   return (
     <div className="team-columns">
-      {TEAM_NAMES.slice(0, teamCount).map((name, id) => {
-        const members = players.filter((p) => p.online && p.team === id)
+      {[...teams].sort((a, b) => a.id - b.id).map((team) => {
+        const members = players.filter((p) => p.online && p.team === team.id)
         return (
-          <div key={id} className={`team-column team-${id}`}>
-            <h3>{name} <span className="count">{members.length}</span></h3>
+          <div key={team.id} className={`team-column team-${team.id}`}>
+            <h3>{team.name} <span className="count">{members.length}</span></h3>
             <ul className="player-chips">
               {members.map((p) => <li key={p.id}>{p.name}</li>)}
             </ul>
