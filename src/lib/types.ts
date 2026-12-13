@@ -5,6 +5,7 @@ export const CATEGORIES = {
   film: 'Film',
   replique: 'Réplique de film',
   serie: 'Série',
+  emission: 'Émission télé',
   jeu: 'Jeu vidéo',
   autre: 'Autre',
 } as const
@@ -22,6 +23,7 @@ export const CATEGORY_QUESTIONS: Record<Category, string> = {
   film: 'Quel film ?',
   replique: 'De quel film vient cette réplique ?',
   serie: 'Quelle série ?',
+  emission: 'Quelle émission ?',
   jeu: 'Quel jeu vidéo ?',
   autre: 'Qu’est-ce que c’est ?',
 }

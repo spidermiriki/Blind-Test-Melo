@@ -37,6 +37,11 @@ export const FALLBACK_TITLES: Record<Category, string[]> = {
     'Les Simpson', 'La Casa de Papel', 'Prison Break', 'Lost', 'Dr House', 'How I Met Your Mother',
     'The Witcher', 'Squid Game', 'Mercredi', 'Lupin', 'Peaky Blinders', 'Sherlock',
   ],
+  emission: [
+    'Koh-Lanta', 'Fort Boyard', 'Questions pour un champion', 'Qui veut gagner des millions ?', 'Le Juste Prix',
+    'Des chiffres et des lettres', 'Star Academy', 'The Voice', 'Pékin Express', 'Top Chef', 'Le Maillon faible',
+    'N’oubliez pas les paroles', 'Motus', 'Intervilles', 'Secret Story', 'Le Bigdil', 'Les Z’amours', 'Slam',
+  ],
   jeu: [
     'Super Mario Bros', 'The Legend of Zelda', 'Pokémon Rouge et Bleu', 'Tetris', 'Minecraft', 'Fortnite',
     'Final Fantasy VII', 'Sonic the Hedgehog', 'Halo', 'The Last of Us', 'Undertale', 'Skyrim',
