@@ -25,6 +25,11 @@ export const FALLBACK_TITLES: Record<Category, string[]> = {
     'Pulp Fiction', 'Le Parrain', 'Matrix', 'Inception', 'Gladiator', 'Forrest Gump', 'Les Bronzés',
     'Le Dîner de cons', 'Intouchables', 'La Cité de la peur', 'Bienvenue chez les Ch’tis', 'Interstellar',
   ],
+  marvel: [
+    'Iron Man', 'Thor', 'Captain America', 'Les Gardiens de la Galaxie', 'Black Panther', 'Doctor Strange',
+    'Spider-Man', 'X-Men', 'Avengers', 'Captain Marvel', 'Ant-Man', 'Hulk', 'Les 4 Fantastiques', 'Deadpool',
+    'Venom', 'Wolverine', 'Shang-Chi', 'Les Éternels',
+  ],
   // Pour une réplique, on devine le film : les mauvaises propositions sont des films cultes pour leurs répliques.
   replique: [
     'Les Visiteurs', 'OSS 117', 'Astérix et Obélix : Mission Cléopâtre', 'La Cité de la peur', 'Le Dîner de cons',
