@@ -20,6 +20,11 @@ export const FALLBACK_TITLES: Record<Category, string[]> = {
     'Hercule', 'Raiponce', 'Vaiana', 'Encanto', 'Coco', 'Toy Story', 'Le Livre de la jungle', 'Pocahontas',
     'Tarzan', 'Zootopie', 'Lilo et Stitch', 'Blanche-Neige',
   ],
+  dessin: [
+    'Bob l’éponge', 'Tom et Jerry', 'Scooby-Doo', 'Les Razmoket', 'Totally Spies', 'Code Lyoko', 'Oggy et les Cafards',
+    'Les Looney Tunes', 'Inspecteur Gadget', 'Kim Possible', 'Phinéas et Ferb', 'Les Schtroumpfs', 'Shrek',
+    'Kung Fu Panda', 'Moi, moche et méchant', 'Dragons', 'L’Âge de glace', 'Madagascar',
+  ],
   film: [
     'Titanic', 'Star Wars', 'Le Seigneur des anneaux', 'Harry Potter', 'Retour vers le futur', 'Jurassic Park',
     'Pulp Fiction', 'Le Parrain', 'Matrix', 'Inception', 'Gladiator', 'Forrest Gump', 'Les Bronzés',
