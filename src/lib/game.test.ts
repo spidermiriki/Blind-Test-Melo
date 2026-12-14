@@ -93,6 +93,24 @@ describe('partie', () => {
     }
   })
 
+  it('équilibre les catégories et les fait tourner toujours dans le même ordre', () => {
+    const pool = [
+      ...['A1', 'A2', 'A3', 'A4', 'A5', 'A6'].map((a) => clip(a, 'anime')),
+      ...['F1', 'F2', 'F3', 'F4', 'F5', 'F6'].map((a) => clip(a, 'film')),
+      ...['M1', 'M2'].map((a) => clip(a, 'musique')),
+    ]
+    for (let i = 0; i < 20; i++) {
+      const categories = buildRounds(pool, 9, 'saisie').map((r) => r.clip.category)
+      const count = (c: Category) => categories.filter((x) => x === c).length
+      // Musique n'a que 2 extraits : les autres se partagent le reste à parts égales.
+      expect(count('anime') + count('film')).toBe(7)
+      expect(Math.abs(count('anime') - count('film'))).toBeLessThanOrEqual(1)
+      expect(count('musique')).toBe(2)
+      // Les trois premières manches donnent l'ordre, et les trois suivantes le répètent.
+      expect(categories.slice(3, 6)).toEqual(categories.slice(0, 3))
+    }
+  })
+
   it('note les réponses selon le mode et la rapidité', () => {
     const round = { clip: clip('One Piece', 'anime', ['OP']), options: null }
     expect(scoreAnswer(round, 'one pice', 0)).toEqual({ correct: true, points: 1000 })

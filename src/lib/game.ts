@@ -108,10 +108,11 @@ function shuffle<T>(items: T[], random: () => number): T[] {
 }
 
 /**
- * Tire les manches au hasard parmi les extraits des catégories choisies, en piochant
- * d'abord dans ceux qui n'ont pas encore été joués ce soir (`alreadyPlayed`).
- * Une œuvre ne sort qu'une fois par partie : si Naruto a plusieurs openings,
- * un seul d'entre eux est joué.
+ * Tire les manches au hasard parmi les extraits des catégories choisies.
+ * - Les catégories tournent dans un ordre fixe tiré au début (Animé, Film, Musique, Animé, Film…),
+ *   pour qu'elles passent autant de fois les unes que les autres.
+ * - Dans chaque catégorie, on pioche d'abord les extraits pas encore joués ce soir (`alreadyPlayed`).
+ * - Une œuvre ne sort qu'une fois par partie : si Naruto a plusieurs openings, un seul d'entre eux est joué.
  */
 export function buildRounds(
   clips: Clip[],
@@ -120,13 +121,28 @@ export function buildRounds(
   random: () => number = Math.random,
   alreadyPlayed: Set<string> = new Set(),
 ): Round[] {
-  const fresh = shuffle(clips.filter((c) => !alreadyPlayed.has(c.id)), random)
-  const replays = shuffle(clips.filter((c) => alreadyPlayed.has(c.id)), random)
-  const oneByWork: Clip[] = []
-  for (const clip of [...fresh, ...replays]) {
-    if (!oneByWork.some((kept) => sameWork(kept, clip))) oneByWork.push(clip)
+  const queues = new Map<Category, Clip[]>()
+  for (const category of shuffle([...new Set(clips.map((c) => c.category))], random)) {
+    const inCategory = clips.filter((c) => c.category === category)
+    queues.set(category, [
+      ...shuffle(inCategory.filter((c) => !alreadyPlayed.has(c.id)), random),
+      ...shuffle(inCategory.filter((c) => alreadyPlayed.has(c.id)), random),
+    ])
   }
-  return oneByWork.slice(0, Math.max(1, Math.min(count, MAX_ROUNDS))).map((clip) => ({
+
+  const total = Math.max(1, Math.min(count, MAX_ROUNDS))
+  const picked: Clip[] = []
+  // Un tour = un extrait par catégorie, toujours dans le même ordre ; une catégorie épuisée laisse sa place.
+  while (picked.length < total && [...queues.values()].some((queue) => queue.length > 0)) {
+    for (const queue of queues.values()) {
+      if (picked.length === total) break
+      let clip = queue.shift()
+      while (clip && picked.some((kept) => sameWork(kept, clip!))) clip = queue.shift()
+      if (clip) picked.push(clip)
+    }
+  }
+
+  return picked.map((clip) => ({
     clip,
     options: mode === 'qcm' ? pickOptions(clip, clips, random) : null,
   }))
