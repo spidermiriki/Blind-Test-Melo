@@ -990,8 +990,10 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
 .mini-scores li.found { box-shadow: inset 0 0 0 1px var(--ok); }
 .mini-scores li span:nth-child(2) { color: var(--ok); font-weight: 700; }
 .mini-scores li strong { text-align: right; color: var(--gold); }
-.reveal .mini-scores { flex-direction: row; flex-wrap: wrap; max-width: none; }
-.reveal .mini-scores li { flex: 1 1 180px; }
+.reveal .mini-scores { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: 1200px; margin: 0 auto; }
+/* Toutes les cases ont la même largeur, et chaque ligne est centrée (même la dernière, incomplète). */
+.reveal .mini-scores li { flex: 0 0 250px; }
+.mini-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 
 /* Podium à marches dorées */
 .podium { margin-top: 8vh; display: flex; flex-direction: column; align-items: center; gap: 24px; width: 100%; }
@@ -1160,8 +1162,16 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
 @keyframes final-pulse { 50% { box-shadow: 0 0 32px rgba(208, 36, 69, 0.95); } }
 
 /* Série de bonnes réponses */
-.verdict .streak { display: block; margin-top: 4px; font-size: 0.85rem; color: var(--gold); letter-spacing: 1px; }
-.mini-scores .streak { color: var(--gold); font-weight: 600; }
+/* Flamme de série : le nombre de bonnes réponses d'affilée au milieu */
+.flame { position: relative; display: inline-grid; place-items: center; width: 28px; height: 33px; flex: none; vertical-align: middle; }
+.flame svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 4px rgba(255, 120, 40, 0.7)); animation: flame-flicker 1.2s ease-in-out infinite alternate; }
+.flame .flame-num { position: relative; top: 5px; font-family: var(--body); font-size: 0.9rem; font-weight: 900; color: #3a0a00; line-height: 1; }
+.flame-big { width: 40px; height: 48px; }
+.flame-big .flame-num { top: 7px; font-size: 1.15rem; }
+@keyframes flame-flicker { from { transform: scale(1) rotate(-2deg); } to { transform: scale(1.06) rotate(2deg); } }
+.streak-line { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; }
+.streak-line small { font-size: 0.85rem; font-weight: 600; color: var(--gold); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .verdict .tries-left { display: block; margin-top: 4px; font-size: 0.85rem; font-weight: 400; color: var(--muted); }
 
 /* Faits marquants au podium */

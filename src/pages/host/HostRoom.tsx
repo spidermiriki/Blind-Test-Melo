@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { CinemaCurtain } from '../../components/CinemaCurtain'
 import { FilmGrain } from '../../components/FilmGrain'
-import { FinalBadge, GameHighlights, streakText } from '../../components/GameHighlights'
+import { FinalBadge, GameHighlights, StreakFlame, streakOf } from '../../components/GameHighlights'
 import { TeamColumns, TeamScores, teamName } from '../../components/Teams'
 import { Icon } from '../../components/Icon'
 import { QrCode } from '../../components/QrCode'
@@ -286,15 +286,12 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
           <section className="reveal">
             {snapshot.teams && <TeamScores teams={snapshot.teams} />}
             <ol className="mini-scores">
-              {players.slice(0, 5).map((p, i) => {
+              {players.map((p, i) => {
                 const result = snapshot.reveal!.results[p.id]
                 return (
                   <li key={p.id} className={result?.correct ? 'found' : ''} style={{ animationDelay: `${3.6 + i * 0.12}s` }}>
-                    <span>{p.name}</span>
-                    <span>
-                      {result?.correct ? `+${result.points}` : ''}
-                      {streakText(result) && <small className="streak"> · série de {result!.streak}</small>}
-                    </span>
+                    <span className="mini-name">{p.name} <StreakFlame streak={streakOf(result)} /></span>
+                    <span>{result?.correct ? `+${result.points}` : ''}</span>
                     <strong>{p.score}</strong>
                   </li>
                 )

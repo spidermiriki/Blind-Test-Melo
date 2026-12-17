@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { DonateLink } from '../../components/DonateLink'
 import { FilmGrain } from '../../components/FilmGrain'
-import { FinalBadge, GameHighlights, streakText } from '../../components/GameHighlights'
+import { FinalBadge, GameHighlights, StreakFlame, streakOf } from '../../components/GameHighlights'
+import type { RoundResult } from '../../lib/game'
 import { Icon } from '../../components/Icon'
 import { TeamScores, ordinal, teamName } from '../../components/Teams'
 import { ranking, type Snapshot } from '../../lib/game'
@@ -277,7 +278,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
               ) : feedback?.correct ? (
                 <div className="verdict verdict-ok">
                   Trouvé ! <strong>+{feedback.points}</strong>
-                  {streakText(feedback) && <small className="streak">{streakText(feedback)}</small>}
+                  <StreakLine result={feedback} />
                 </div>
               ) : (
                 <form className="stack" onSubmit={submitText}>
@@ -324,7 +325,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
                 ? (
                     <div className="verdict verdict-ok">
                       Bien joué ! <strong>+{snapshot.reveal.results[id].points}</strong>
-                      {streakText(snapshot.reveal.results[id]) && <small className="streak">{streakText(snapshot.reveal.results[id])}</small>}
+                      <StreakLine result={snapshot.reveal.results[id]} />
                     </div>
                   )
                 : <div className="verdict verdict-ko">Pas cette fois…</div>}
@@ -352,5 +353,17 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
         </>
       )}
     </main>
+  )
+}
+
+/** Sous un « Trouvé ! » : la flamme de la série, et le bonus qu'elle rapporte. */
+function StreakLine({ result }: { result: RoundResult | undefined }) {
+  const streak = streakOf(result)
+  if (!streak) return null
+  return (
+    <span className="streak-line">
+      <StreakFlame streak={streak} big />
+      {result?.bonus ? <small>+{result.bonus} de bonus</small> : <small>Encore une pour le bonus !</small>}
+    </span>
   )
 }

@@ -35,6 +35,16 @@ describe('QCM', () => {
     }
   })
 
+  it('donne la même chance à chaque œuvre, même celles qui ont beaucoup d’extraits', () => {
+    const target = clip('Naruto')
+    const pool = [target, ...Array.from({ length: 10 }, () => clip('Jojo')), clip('Bleach'), clip('Death Note'), clip('One Piece'), clip('Gintama')]
+    let jojo = 0
+    for (let i = 0; i < 2000; i++) if (pickOptions(target, pool).includes('Jojo')) jojo++
+    // 5 œuvres possibles pour 3 places : chacune sort environ 60 % du temps, pas presque toujours.
+    expect(jojo / 2000).toBeGreaterThan(0.5)
+    expect(jojo / 2000).toBeLessThan(0.7)
+  })
+
   it('pour une réplique, propose d’autres titres de films', () => {
     const quote = clip('Les Visiteurs', 'replique', ['Les visiteurs 1'])
     const options = pickOptions(quote, [quote])

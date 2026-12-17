@@ -6,7 +6,11 @@ function db() {
   return supabase
 }
 
-function check<T>({ data, error }: { data: T | null; error: { message: string } | null }): T {
+function check<T>({ data, error }: { data: T | null; error: { message: string; code?: string } | null }): T {
+  // 23514 : la base refuse la catégorie (sa migration n'a pas été lancée dans Supabase).
+  if (error?.code === '23514' && error.message.includes('clips_category_check')) {
+    throw new Error('La base n’accepte pas encore cette catégorie : lance sa migration (dossier supabase/migrations) dans le SQL Editor de Supabase.')
+  }
   if (error) throw new Error(error.message)
   return data as T
 }
