@@ -6,7 +6,7 @@ import { FilmGrain } from '../../components/FilmGrain'
 import { FinalBadge, GameHighlights, StreakFlame, streakOf } from '../../components/GameHighlights'
 import type { RoundResult } from '../../lib/game'
 import { Icon } from '../../components/Icon'
-import { TeamScores, ordinal, teamName } from '../../components/Teams'
+import { TeamScores, ordinal, rankClass, teamName } from '../../components/Teams'
 import { ranking, type Snapshot } from '../../lib/game'
 import { MAX_TRIES, type Feedback } from '../../lib/hostGame'
 import { HOST_KEY, openRoomChannel, presentKeys, send, type HostEvents } from '../../lib/realtime'
@@ -329,7 +329,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
                     </div>
                   )
                 : <div className="verdict verdict-ko">Pas cette fois…</div>}
-              {rank > 0 && <p className="muted">Tu es <strong>{rank}{rank === 1 ? 'er' : 'e'}</strong> sur {ranked.length}</p>}
+              {rank > 0 && <p className={`rank-panel ${rankClass(rank)}`}>Tu es <strong>{rank}{rank === 1 ? 'er' : 'e'}</strong> sur {ranked.length}</p>}
               {snapshot.teams && <TeamScores teams={snapshot.teams} mine={myTeam} />}
             </section>
           )}
@@ -341,9 +341,9 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
                 <div className="verdict verdict-ok">{myTeamName} finit <strong>{ordinal(teamRank)}</strong></div>
               )}
               {snapshot.teams && <TeamScores teams={snapshot.teams} mine={myTeam} />}
-              {rank > 0 && <div className="verdict verdict-ok">Tu finis <strong>{rank}{rank === 1 ? 'er' : 'e'}</strong> avec {me?.score ?? 0} pts</div>}
+              {rank > 0 && <div className={`rank-panel rank-panel-big ${rankClass(rank)}`}>Tu finis <strong>{rank}{rank === 1 ? 'er' : 'e'}</strong> avec {me?.score ?? 0} pts</div>}
               <ol className="mini-scores">
-                {ranked.slice(0, 5).map((p) => <li key={p.id} className={p.id === id ? 'found' : ''}><span>{p.name}</span><span /><strong>{p.score}</strong></li>)}
+                {ranked.slice(0, 5).map((p, i) => <li key={p.id} className={`${rankClass(i + 1)}${p.id === id ? ' me' : ''}`}><span>{p.name}</span><span /><strong>{p.score}</strong></li>)}
               </ol>
               <GameHighlights stats={snapshot.stats} compact />
               {teamPicker}

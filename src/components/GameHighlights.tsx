@@ -12,22 +12,15 @@ export function streakOf(result: RoundResult | undefined): number {
   return result?.correct && (result.streak ?? 0) >= 2 ? result.streak! : 0
 }
 
-/** Flamme avec le nombre de bonnes réponses d'affilée au milieu. */
+/** Badge doré de série : une petite flamme et le nombre de bonnes réponses d'affilée. */
 export function StreakFlame({ streak, big = false }: { streak: number; big?: boolean }) {
   if (streak < 2) return null
   return (
-    <span className={`flame${big ? ' flame-big' : ''}`} title={`${streak} bonnes réponses d’affilée`}>
+    <span className={`streak-badge${big ? ' streak-badge-big' : ''}`} title={`${streak} bonnes réponses d’affilée`}>
       <svg viewBox="0 0 24 28" aria-hidden="true">
-        <defs>
-          <linearGradient id="flame-fill" x1="0" y1="1" x2="0" y2="0">
-            <stop offset="0" stopColor="#ff3d2e" />
-            <stop offset="0.55" stopColor="#ff8a1f" />
-            <stop offset="1" stopColor="#ffd35a" />
-          </linearGradient>
-        </defs>
-        <path d="M12 1c1.2 4.6 7.5 7.4 7.5 15.2A7.5 7.5 0 0 1 4.5 16.2c0-3.4 1.9-5.8 3.3-7.6.2 2.2 1.1 3.5 2.3 3.9C10 8.6 10.6 4.6 12 1z" fill="url(#flame-fill)" />
+        <path d="M12 1c1.2 4.6 7.5 7.4 7.5 15.2A7.5 7.5 0 0 1 4.5 16.2c0-3.4 1.9-5.8 3.3-7.6.2 2.2 1.1 3.5 2.3 3.9C10 8.6 10.6 4.6 12 1z" />
       </svg>
-      <b className="flame-num">{streak}</b>
+      <b>{streak}</b>
       <span className="visually-hidden">bonnes réponses d’affilée</span>
     </span>
   )

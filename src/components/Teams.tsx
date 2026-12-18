@@ -38,6 +38,11 @@ export function TeamScores({ teams, mine }: { teams: TeamScore[]; mine?: number 
   )
 }
 
+/** Couleur d'une place au classement : or, argent, bronze, puis rouge grisé. */
+export function rankClass(rank: number): string {
+  return rank === 1 ? 'rank-gold' : rank === 2 ? 'rank-silver' : rank === 3 ? 'rank-bronze' : 'rank-rest'
+}
+
 /** « 1re », « 2e »… */
 export function ordinal(rank: number): string {
   return `${rank}${rank === 1 ? 're' : 'e'}`

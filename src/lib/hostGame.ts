@@ -92,6 +92,16 @@ export class HostGame {
    * Un joueur arrive, ou revient après une coupure : il garde son score et son équipe.
    * En mode équipes, un nouveau venu rejoint l'équipe la moins nombreuse (il peut en changer en salle d'attente).
    */
+  /** Joueurs déjà dans la salle (réglages changés) : connus d'avance, ils réapparaissent dès que leur téléphone est vu. */
+  welcome(players: { id: string; name: string }[]) {
+    for (const { id, name } of players) {
+      if (this.players.has(id)) continue
+      const team = this.teamCount ? smallestTeam([...this.players.values()], this.teamCount) : null
+      this.players.set(id, { id, name, score: 0, online: false, team })
+    }
+    this.onChange()
+  }
+
   join(id: string, name: string) {
     const existing = this.players.get(id)
     const team = this.teamCount ? existing?.team ?? smallestTeam([...this.players.values()], this.teamCount) : null

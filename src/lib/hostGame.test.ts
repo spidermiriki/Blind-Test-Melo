@@ -328,6 +328,15 @@ describe('déroulement d’une partie', () => {
     expect(feedback.at(-1)).toMatchObject({ playerId: 'a', correct: true })
   })
 
+  it('après un changement de réglages, retrouve les joueurs de la salle', () => {
+    const media: Media = { play: async () => true, reveal() {}, stop() {} }
+    const game = new HostGame(CLIPS, { mode: 'qcm', rounds: 2 }, media, () => {}, () => {}, () => Date.now())
+    game.welcome([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+    expect(game.snapshot().players.map((p) => [p.name, p.score, p.online])).toEqual([['Alice', 0, false], ['Bob', 0, false]])
+    game.setOnline(new Set(['a', 'b'])) // les téléphones, restés connectés, sont vus aussitôt
+    expect(game.snapshot().players.every((p) => p.online)).toBe(true)
+  })
+
   it('l’hôte peut passer à la suite à tout moment', async () => {
     const { game } = setup('saisie')
     game.start()
