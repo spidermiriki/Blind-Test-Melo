@@ -161,6 +161,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
   const ranked = snapshot ? ranking(snapshot.players) : []
   const rank = ranked.findIndex((p) => p.id === id) + 1
   const myTeam = me?.team ?? null
+  const foundCount = snapshot?.reveal ? Object.values(snapshot.reveal.results).filter((r) => r.correct).length : 0
   const teamRank = snapshot?.teams ? snapshot.teams.findIndex((t) => t.id === myTeam) + 1 : 0
   const myTeamName = teamName(snapshot?.teams, myTeam)
   const draft = cleanName(teamDraft)
@@ -329,7 +330,14 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
                     </div>
                   )
                 : <div className="verdict verdict-ko">Pas cette fois…</div>}
-              {rank > 0 && <p className={`rank-panel ${rankClass(rank)}`}>Tu es <strong>{rank}{rank === 1 ? 'er' : 'e'}</strong> sur {ranked.length}</p>}
+              {/* Classement de la manche : seulement pour ceux qui ont trouvé, par ordre de rapidité. */}
+              {snapshot.reveal.results[id]?.rank && (
+                <p className={`rank-panel ${rankClass(snapshot.reveal.results[id].rank!)}`}>
+                  {snapshot.reveal.results[id].rank === 1
+                    ? <>Le <strong>plus rapide</strong> à trouver{foundCount > 1 ? ` sur ${foundCount}` : ''} !</>
+                    : <>Trouvé en <strong>{snapshot.reveal.results[id].rank}e</strong> sur {foundCount}</>}
+                </p>
+              )}
               {snapshot.teams && <TeamScores teams={snapshot.teams} mine={myTeam} />}
             </section>
           )}
@@ -363,7 +371,7 @@ function StreakLine({ result }: { result: RoundResult | undefined }) {
   return (
     <span className="streak-line">
       <StreakFlame streak={streak} big />
-      {result?.bonus ? <small>+{result.bonus} de bonus</small> : <small>Encore une pour le bonus !</small>}
+      {result?.bonus ? <small>+{result.bonus} de bonus</small> : <small>Encore une pour le bonus !</small>}
     </span>
   )
 }

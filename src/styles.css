@@ -988,7 +988,7 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
   text-align: left;
 }
 /* La bonne réponse de la manche se lit aux points verts ; le cadre donne la place au classement. */
-.mini-scores li span:nth-child(2) { color: var(--ok); font-weight: 700; }
+.mini-scores li > span:nth-child(2) { color: var(--ok); font-weight: 700; }
 .mini-scores li strong { text-align: right; color: var(--gold); }
 .reveal .mini-scores { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: 1200px; margin: 0 auto; }
 /* Toutes les cases ont la même largeur, et chaque ligne est centrée (même la dernière, incomplète). */

@@ -52,6 +52,7 @@ export interface RoundResult {
   points: number
   bonus?: number
   streak?: number          // bonnes réponses d'affilée, celle-ci comprise
+  rank?: number            // place parmi ceux qui ont trouvé cette manche, du plus rapide au plus lent
 }
 
 export interface RevealInfo {

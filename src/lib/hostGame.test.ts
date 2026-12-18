@@ -337,6 +337,25 @@ describe('déroulement d’une partie', () => {
     expect(game.snapshot().players.every((p) => p.online)).toBe(true)
   })
 
+  it('classe chaque manche parmi ceux qui ont trouvé seulement, du plus rapide au plus lent', async () => {
+    const media: Media = { play: async () => true, reveal() {}, stop() {} }
+    const game = new HostGame(CLIPS, { mode: 'saisie', rounds: 2 }, media, () => {}, () => {}, () => Date.now())
+    for (const [id, name] of [['a', 'Alice'], ['b', 'Bob'], ['c', 'Chloé']]) game.join(id, name)
+    game.start()
+    await toQuestion()
+    const answer = game.round!.clip.answer
+    game.answer('c', 1, 'faux') // Chloé répond en premier, mais faux
+    await vi.advanceTimersByTimeAsync(1000)
+    game.answer('b', 1, answer)
+    await vi.advanceTimersByTimeAsync(1000)
+    game.answer('a', 1, answer)
+    game.skip()
+    const results = game.snapshot().reveal!.results
+    expect(results.b.rank).toBe(1)
+    expect(results.a.rank).toBe(2)
+    expect(results.c?.rank).toBeUndefined() // pas de place pour une mauvaise réponse
+  })
+
   it('l’hôte peut passer à la suite à tout moment', async () => {
     const { game } = setup('saisie')
     game.start()

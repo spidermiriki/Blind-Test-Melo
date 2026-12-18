@@ -374,10 +374,12 @@ export class HostGame {
     this.clearTimers()
     const round = this.round!
     this.phase = 'reveal'
+    // Classement de la manche : seulement ceux qui ont trouvé, du plus rapide au plus lent.
+    const foundOrder = [...this.results].filter(([, r]) => r.correct).sort(([, a], [, b]) => a.ms - b.ms).map(([id]) => id)
     this.reveal = {
       index: this.index + 1,
       answer: round.clip.answer,
-      results: Object.fromEntries([...this.results].map(([id, { ms: _ms, ...result }]) => [id, result])),
+      results: Object.fromEntries([...this.results].map(([id, { ms: _ms, ...result }]) => [id, { ...result, rank: foundOrder.indexOf(id) + 1 || undefined }])),
     }
     // Une manche sans bonne réponse casse la série.
     for (const id of this.players.keys()) this.streaks.set(id, this.results.get(id)?.correct ? this.results.get(id)!.streak ?? 1 : 0)
