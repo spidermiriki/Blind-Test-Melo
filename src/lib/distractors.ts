@@ -72,6 +72,16 @@ function shuffle<T>(items: T[], random: () => number): T[] {
   return result
 }
 
+/** Un extrait au hasard par œuvre, les œuvres dans un ordre au hasard. */
+function oneByWork(clips: Clip[], random: () => number): Clip[] {
+  const kept: Clip[] = []
+  for (const clip of shuffle(clips, random)) {
+    if (!kept.some((k) => sameWork(k, clip))) kept.push(clip)
+  }
+  // Mélangé une seconde fois : sinon une œuvre aux nombreux extraits tomberait souvent en tête.
+  return shuffle(kept, random)
+}
+
 /**
  * Les 4 propositions d'un QCM, mélangées : la bonne réponse et 3 mauvaises, prises
  * d'abord dans la même catégorie des packs joués, puis dans les autres extraits,
@@ -81,10 +91,11 @@ export function pickOptions(clip: Clip, pool: Clip[], random: () => number = Mat
   const chosen: { answer: string; accepted_answers: string[] }[] = [clip]
   const asTitle = (title: string) => ({ answer: title, accepted_answers: [] })
 
-  // Une seule proposition par œuvre : pas deux JoJo parmi les 4 réponses.
+  // Une seule proposition par œuvre : pas deux JoJo parmi les 4 réponses. Et chaque œuvre a
+  // la même chance d'être proposée, qu'elle ait un extrait ou douze.
   const candidates = [
-    ...shuffle(pool.filter((c) => c.id !== clip.id && c.category === clip.category), random),
-    ...shuffle(pool.filter((c) => c.id !== clip.id && c.category !== clip.category), random),
+    ...oneByWork(pool.filter((c) => c.id !== clip.id && c.category === clip.category), random),
+    ...oneByWork(pool.filter((c) => c.id !== clip.id && c.category !== clip.category), random),
     ...shuffle(FALLBACK_TITLES[clip.category], random).map(asTitle),
     ...shuffle(FALLBACK_TITLES.autre, random).map(asTitle),
   ]

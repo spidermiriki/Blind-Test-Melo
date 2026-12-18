@@ -328,6 +328,34 @@ describe('déroulement d’une partie', () => {
     expect(feedback.at(-1)).toMatchObject({ playerId: 'a', correct: true })
   })
 
+  it('après un changement de réglages, retrouve les joueurs de la salle', () => {
+    const media: Media = { play: async () => true, reveal() {}, stop() {} }
+    const game = new HostGame(CLIPS, { mode: 'qcm', rounds: 2 }, media, () => {}, () => {}, () => Date.now())
+    game.welcome([{ id: 'a', name: 'Alice' }, { id: 'b', name: 'Bob' }])
+    expect(game.snapshot().players.map((p) => [p.name, p.score, p.online])).toEqual([['Alice', 0, false], ['Bob', 0, false]])
+    game.setOnline(new Set(['a', 'b'])) // les téléphones, restés connectés, sont vus aussitôt
+    expect(game.snapshot().players.every((p) => p.online)).toBe(true)
+  })
+
+  it('classe chaque manche parmi ceux qui ont trouvé seulement, du plus rapide au plus lent', async () => {
+    const media: Media = { play: async () => true, reveal() {}, stop() {} }
+    const game = new HostGame(CLIPS, { mode: 'saisie', rounds: 2 }, media, () => {}, () => {}, () => Date.now())
+    for (const [id, name] of [['a', 'Alice'], ['b', 'Bob'], ['c', 'Chloé']]) game.join(id, name)
+    game.start()
+    await toQuestion()
+    const answer = game.round!.clip.answer
+    game.answer('c', 1, 'faux') // Chloé répond en premier, mais faux
+    await vi.advanceTimersByTimeAsync(1000)
+    game.answer('b', 1, answer)
+    await vi.advanceTimersByTimeAsync(1000)
+    game.answer('a', 1, answer)
+    game.skip()
+    const results = game.snapshot().reveal!.results
+    expect(results.b.rank).toBe(1)
+    expect(results.a.rank).toBe(2)
+    expect(results.c?.rank).toBeUndefined() // pas de place pour une mauvaise réponse
+  })
+
   it('l’hôte peut passer à la suite à tout moment', async () => {
     const { game } = setup('saisie')
     game.start()

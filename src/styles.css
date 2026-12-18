@@ -987,11 +987,15 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
   background: rgba(10, 5, 6, 0.82);
   text-align: left;
 }
-.mini-scores li.found { box-shadow: inset 0 0 0 1px var(--ok); }
-.mini-scores li span:nth-child(2) { color: var(--ok); font-weight: 700; }
+/* La bonne réponse de la manche se lit aux points verts ; le cadre donne la place au classement. */
+.mini-scores li > span:nth-child(2) { color: var(--ok); font-weight: 700; }
 .mini-scores li strong { text-align: right; color: var(--gold); }
-.reveal .mini-scores { flex-direction: row; flex-wrap: wrap; max-width: none; }
-.reveal .mini-scores li { flex: 1 1 180px; }
+.reveal .mini-scores { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: 1200px; margin: 0 auto; }
+/* Toutes les cases ont la même largeur, et chaque ligne est centrée (même la dernière, incomplète). */
+.reveal .mini-scores li { flex: 0 0 310px; }
+/* Le nom reste sur une ligne (coupé par « … » s'il est trop long), la flamme toujours visible. */
+.mini-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.mini-name-text { overflow: hidden; text-overflow: ellipsis; }
 
 /* Podium à marches dorées */
 .podium { margin-top: 8vh; display: flex; flex-direction: column; align-items: center; gap: 24px; width: 100%; }
@@ -1160,8 +1164,26 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
 @keyframes final-pulse { 50% { box-shadow: 0 0 32px rgba(208, 36, 69, 0.95); } }
 
 /* Série de bonnes réponses */
-.verdict .streak { display: block; margin-top: 4px; font-size: 0.85rem; color: var(--gold); letter-spacing: 1px; }
-.mini-scores .streak { color: var(--gold); font-weight: 600; }
+/* Badge de série : pastille de laiton comme les boutons dorés, flamme et nombre en brun foncé */
+.streak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  padding: 1px 7px 1px 5px;
+  border-radius: 999px;
+  background: var(--tarnish), var(--brass);
+  color: #3a2208;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.6), 0 0 10px rgba(232, 193, 90, 0.45);
+}
+.streak-badge svg { width: 0.9em; height: 1.05em; fill: currentColor; }
+.streak-badge b { font-weight: 900; }
+.streak-badge-big { padding: 4px 14px 4px 10px; font-size: 1.3rem; gap: 4px; }
+.streak-line { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; }
+.streak-line small { font-size: 0.85rem; font-weight: 600; color: var(--gold); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .verdict .tries-left { display: block; margin-top: 4px; font-size: 0.85rem; font-weight: 400; color: var(--muted); }
 
 /* Faits marquants au podium */
@@ -1311,3 +1333,37 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
 
 .link-button { padding: 0; border: 0; background: none; color: var(--gold); text-decoration: underline; cursor: pointer; font: inherit; }
 .category-card strong { font-family: var(--display); font-weight: 400; font-size: 1.4rem; }
+
+/* Salle gardée pendant le changement de réglages */
+.kept-room { margin: 0; padding: 10px 14px; border-radius: 10px; background: rgba(127, 217, 154, 0.1); border: 1px solid rgba(127, 217, 154, 0.4); font-size: 0.9rem; text-align: left; }
+
+/* Place au classement : or, argent, bronze, puis rouge grisé */
+.rank-gold { --rank: #e8c15a; --rank-bg: rgba(232, 193, 90, 0.2); }
+.rank-silver { --rank: #cfd4dc; --rank-bg: rgba(207, 212, 220, 0.16); }
+.rank-bronze { --rank: #d08a4a; --rank-bg: rgba(208, 138, 74, 0.18); }
+.rank-rest { --rank: #9a6b70; --rank-bg: rgba(122, 70, 76, 0.22); }
+.mini-scores li[class*="rank-"] { background: linear-gradient(90deg, var(--rank-bg), rgba(10, 5, 6, 0.85) 70%); box-shadow: inset 0 0 0 1px var(--rank); }
+.mini-scores li[class*="rank-"] strong { color: var(--rank); }
+.rank-panel { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--rank-bg); box-shadow: inset 0 0 0 1px var(--rank); color: var(--cream); text-align: center; }
+.rank-panel strong { color: var(--rank); font-size: 1.15em; }
+.rank-panel-big { font-size: 1.15rem; font-weight: 700; }
+.rank-panel-big strong { font-family: var(--display); font-weight: 400; font-size: 1.5rem; }
+
+/* --- Podium : tout tient dans l'écran, sans défilement ----------------------------- */
+.podium { margin-top: 0; padding-top: 28px; gap: clamp(8px, 1.6vh, 20px); }
+.podium-title { font-size: clamp(1.8rem, 5.5vh, 3.4rem); line-height: 1.1; }
+.podium .step-name { font-size: clamp(0.95rem, 2.2vh, 1.15rem); }
+.podium .step-1 .step-block { height: clamp(60px, 15vh, 170px); }
+.podium .step-2 .step-block { height: clamp(44px, 10.5vh, 120px); }
+.podium .step-3 .step-block { height: clamp(32px, 7.5vh, 90px); }
+/* Les autres joueurs : des cases de même largeur, en lignes centrées, comme à la révélation */
+.podium .mini-scores { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: 1200px; gap: 6px; }
+.podium .mini-scores li { flex: 0 0 250px; padding: 6px 12px; }
+.podium .highlights { gap: 10px; flex-wrap: nowrap; }
+.podium .highlights li { padding: 6px 12px; gap: 0; }
+.podium .highlights strong { font-size: clamp(1rem, 2.6vh, 1.4rem); }
+/* Marches du podium : or, argent, bronze */
+.step-2 .step-block { background: var(--tarnish), linear-gradient(135deg, #f4f6f9 0%, #8d939b 22%, #e2e6eb 45%, #6c7179 68%, #cfd4da 85%, #8a9098 100%); }
+.step-3 .step-block { background: var(--tarnish), linear-gradient(135deg, #f1c08f 0%, #8a4f22 22%, #d9965a 45%, #6b3a17 68%, #c98448 85%, #85491f 100%); }
+.mini-scores li.me span:first-child { font-weight: 800; }
+.reveal .mini-scores .streak-badge { font-size: 0.85rem; }

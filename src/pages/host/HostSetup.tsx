@@ -7,6 +7,7 @@ import { countByCategory, listClips } from '../../lib/clips'
 import { MAX_ROUNDS, MAX_TEAMS, MIN_TEAMS, type Mode } from '../../lib/game'
 import { forgetPlayed, recentlyPlayed } from '../../lib/history'
 import type { SavedGame } from '../../lib/savedGame'
+import type { KeptRoom } from './HostRoom'
 import { ALL_CATEGORIES, CATEGORIES, type Category, type Clip } from '../../lib/types'
 
 export interface GameSetup {
@@ -21,13 +22,14 @@ const TEAM_CHOICES = Array.from({ length: MAX_TEAMS - MIN_TEAMS + 1 }, (_, i) =>
 
 interface Props {
   saved: SavedGame | null
+  room: KeptRoom | null
   onResume: () => void
   onForget: () => void
   onReady: (setup: GameSetup) => void
 }
 
 /** Réglages de la partie : catégories (une ou plusieurs), mode de réponse et nombre de manches. */
-export function HostSetup({ saved, onResume, onForget, onReady }: Props) {
+export function HostSetup({ saved, room, onResume, onForget, onReady }: Props) {
   const [counts, setCounts] = useState<Partial<Record<Category, number>> | null>(null)
   const [selected, setSelected] = useState<Set<Category>>(new Set())
   const [mode, setMode] = useState<Mode>('qcm')
@@ -76,6 +78,13 @@ export function HostSetup({ saved, onResume, onForget, onReady }: Props) {
 
       <section className="panel panel-setup stack">
         <h2>Préparer la séance</h2>
+
+        {room && room.players.length > 0 && (
+          <p className="kept-room">
+            Salle <strong>{room.code}</strong> gardée : {room.players.map((p) => p.name).join(', ')}{' '}
+            {room.players.length > 1 ? 'restent connectés' : 'reste connecté'} pendant que tu changes les réglages.
+          </p>
+        )}
 
         {saved && (
           <div className="resume-box stack">

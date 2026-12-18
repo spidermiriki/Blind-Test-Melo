@@ -3,9 +3,10 @@ import { Link, useParams } from 'react-router-dom'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { DonateLink } from '../../components/DonateLink'
 import { FilmGrain } from '../../components/FilmGrain'
-import { FinalBadge, GameHighlights, streakText } from '../../components/GameHighlights'
+import { FinalBadge, GameHighlights, StreakFlame, streakOf } from '../../components/GameHighlights'
+import type { RoundResult } from '../../lib/game'
 import { Icon } from '../../components/Icon'
-import { TeamScores, ordinal, teamName } from '../../components/Teams'
+import { TeamScores, ordinal, rankClass, teamName } from '../../components/Teams'
 import { ranking, type Snapshot } from '../../lib/game'
 import { MAX_TRIES, type Feedback } from '../../lib/hostGame'
 import { HOST_KEY, openRoomChannel, presentKeys, send, type HostEvents } from '../../lib/realtime'
@@ -160,6 +161,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
   const ranked = snapshot ? ranking(snapshot.players) : []
   const rank = ranked.findIndex((p) => p.id === id) + 1
   const myTeam = me?.team ?? null
+  const foundCount = snapshot?.reveal ? Object.values(snapshot.reveal.results).filter((r) => r.correct).length : 0
   const teamRank = snapshot?.teams ? snapshot.teams.findIndex((t) => t.id === myTeam) + 1 : 0
   const myTeamName = teamName(snapshot?.teams, myTeam)
   const draft = cleanName(teamDraft)
@@ -277,7 +279,7 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
               ) : feedback?.correct ? (
                 <div className="verdict verdict-ok">
                   Trouvé ! <strong>+{feedback.points}</strong>
-                  {streakText(feedback) && <small className="streak">{streakText(feedback)}</small>}
+                  <StreakLine result={feedback} />
                 </div>
               ) : (
                 <form className="stack" onSubmit={submitText}>
@@ -324,11 +326,18 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
                 ? (
                     <div className="verdict verdict-ok">
                       Bien joué ! <strong>+{snapshot.reveal.results[id].points}</strong>
-                      {streakText(snapshot.reveal.results[id]) && <small className="streak">{streakText(snapshot.reveal.results[id])}</small>}
+                      <StreakLine result={snapshot.reveal.results[id]} />
                     </div>
                   )
                 : <div className="verdict verdict-ko">Pas cette fois…</div>}
-              {rank > 0 && <p className="muted">Tu es <strong>{rank}{rank === 1 ? 'er' : 'e'}</strong> sur {ranked.length}</p>}
+              {/* Classement de la manche : seulement pour ceux qui ont trouvé, par ordre de rapidité. */}
+              {snapshot.reveal.results[id]?.rank && (
+                <p className={`rank-panel ${rankClass(snapshot.reveal.results[id].rank!)}`}>
+                  {snapshot.reveal.results[id].rank === 1
+                    ? <>Le <strong>plus rapide</strong> à trouver{foundCount > 1 ? ` sur ${foundCount}` : ''} !</>
+                    : <>Trouvé en <strong>{snapshot.reveal.results[id].rank}e</strong> sur {foundCount}</>}
+                </p>
+              )}
               {snapshot.teams && <TeamScores teams={snapshot.teams} mine={myTeam} />}
             </section>
           )}
@@ -340,9 +349,9 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
                 <div className="verdict verdict-ok">{myTeamName} finit <strong>{ordinal(teamRank)}</strong></div>
               )}
               {snapshot.teams && <TeamScores teams={snapshot.teams} mine={myTeam} />}
-              {rank > 0 && <div className="verdict verdict-ok">Tu finis <strong>{rank}{rank === 1 ? 'er' : 'e'}</strong> avec {me?.score ?? 0} pts</div>}
+              {rank > 0 && <div className={`rank-panel rank-panel-big ${rankClass(rank)}`}>Tu finis <strong>{rank}{rank === 1 ? 'er' : 'e'}</strong> avec {me?.score ?? 0} pts</div>}
               <ol className="mini-scores">
-                {ranked.slice(0, 5).map((p) => <li key={p.id} className={p.id === id ? 'found' : ''}><span>{p.name}</span><span /><strong>{p.score}</strong></li>)}
+                {ranked.slice(0, 5).map((p, i) => <li key={p.id} className={`${rankClass(i + 1)}${p.id === id ? ' me' : ''}`}><span>{p.name}</span><span /><strong>{p.score}</strong></li>)}
               </ol>
               <GameHighlights stats={snapshot.stats} compact />
               {teamPicker}
@@ -352,5 +361,17 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
         </>
       )}
     </main>
+  )
+}
+
+/** Sous un « Trouvé ! » : la flamme de la série, et le bonus qu'elle rapporte. */
+function StreakLine({ result }: { result: RoundResult | undefined }) {
+  const streak = streakOf(result)
+  if (!streak) return null
+  return (
+    <span className="streak-line">
+      <StreakFlame streak={streak} big />
+      {result?.bonus ? <small>+{result.bonus} de bonus</small> : <small>Encore une pour le bonus !</small>}
+    </span>
   )
 }

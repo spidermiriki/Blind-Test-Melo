@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { CinemaCurtain } from '../../components/CinemaCurtain'
 import { FilmGrain } from '../../components/FilmGrain'
-import { FinalBadge, GameHighlights, streakText } from '../../components/GameHighlights'
-import { TeamColumns, TeamScores, teamName } from '../../components/Teams'
+import { FinalBadge, GameHighlights, StreakFlame, streakOf } from '../../components/GameHighlights'
+import { TeamColumns, TeamScores, rankClass, teamName } from '../../components/Teams'
 import { Icon } from '../../components/Icon'
 import { QrCode } from '../../components/QrCode'
 import { useYouTubePlayer } from '../../components/useYouTubePlayer'
@@ -27,8 +27,19 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
  * L'écran de la salle pendant une partie : salle d'attente, manches, révélations, podium.
  * Avec `resume`, rouvre la même salle et reprend une partie interrompue.
  */
-export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?: SavedGame; onExit: () => void }) {
-  const code = useMemo(() => resume?.code ?? generateRoomCode(), [resume])
+export interface KeptRoom {
+  code: string
+  players: { id: string; name: string }[]
+}
+
+export function HostRoom({ setup, resume, room, onExit }: {
+  setup: GameSetup
+  resume?: SavedGame
+  /** Salle gardée après un changement de réglages : même code, mêmes joueurs. */
+  room?: KeptRoom | null
+  onExit: (room: KeptRoom) => void
+}) {
+  const code = useMemo(() => resume?.code ?? room?.code ?? generateRoomCode(), [resume, room])
   const playerBox = useRef<HTMLDivElement>(null)
   // Sur l'écran de la salle, la vidéo est projetée « nue » : ni boutons ni titre YouTube.
   const { player, ready } = useYouTubePlayer(playerBox, SCREEN_PLAYER_VARS)
@@ -94,6 +105,7 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
     )
     gameRef.current = game
     if (resume) game.restore(resume)
+    else if (room) game.welcome(room.players)
 
     // Onglet caché ou fenêtre réduite : le navigateur ralentit les chronos, on met la séance en pause.
     const onVisibility = () => {
@@ -135,7 +147,7 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
       game.destroy()
       channel.unsubscribe()
     }
-  }, [code, setup, resume, media])
+  }, [code, setup, resume, room, media])
 
   // Le chrono à l'écran se met à jour pendant les manches.
   const game = gameRef.current
@@ -164,6 +176,12 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
   function start() {
     unlockAudio()
     game?.start()
+  }
+
+  /** Retour aux réglages : la salle et ses joueurs connectés sont gardés pour la séance suivante. */
+  function leave() {
+    const players = game ? [...game.players.values()].filter((p) => p.online).map(({ id, name }) => ({ id, name })) : []
+    onExit({ code, players })
   }
 
   function resumeGame() {
@@ -251,7 +269,7 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
                   <Icon name="play" /> {ready ? 'Lancer la séance' : 'Chargement du lecteur…'}
                 </button>
               )}
-              <button className="btn btn-ghost btn-block" onClick={onExit}><Icon name="back" /> Changer les réglages</button>
+              <button className="btn btn-ghost btn-block" onClick={leave}><Icon name="back" /> Changer les réglages</button>
             </div>
           </section>
         )}
@@ -286,15 +304,12 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
           <section className="reveal">
             {snapshot.teams && <TeamScores teams={snapshot.teams} />}
             <ol className="mini-scores">
-              {players.slice(0, 5).map((p, i) => {
+              {players.map((p, i) => {
                 const result = snapshot.reveal!.results[p.id]
                 return (
-                  <li key={p.id} className={result?.correct ? 'found' : ''} style={{ animationDelay: `${3.6 + i * 0.12}s` }}>
-                    <span>{p.name}</span>
-                    <span>
-                      {result?.correct ? `+${result.points}` : ''}
-                      {streakText(result) && <small className="streak"> · série de {result!.streak}</small>}
-                    </span>
+                  <li key={p.id} className={`${rankClass(i + 1)}${result?.correct ? ' found' : ''}`} style={{ animationDelay: `${3.6 + i * 0.12}s` }}>
+                    <span className="mini-name"><span className="mini-name-text">{p.name}</span><StreakFlame streak={streakOf(result)} /></span>
+                    <span>{result?.correct ? `+${result.points}` : ''}</span>
                     <strong>{p.score}</strong>
                   </li>
                 )
@@ -319,8 +334,8 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
                   ))}
                 </ol>
                 <ol className="mini-scores">
-                  {players.map((p) => (
-                    <li key={p.id}>
+                  {players.map((p, i) => (
+                    <li key={p.id} className={rankClass(i + 1)}>
                       <span>{p.name}</span>
                       <span className={`team-tag team-${p.team}`}>{teamName(snapshot.teams, p.team)}</span>
                       <strong>{p.score}</strong>
@@ -341,7 +356,7 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
                 </ol>
                 {players.length > 3 && (
                   <ol className="mini-scores" start={4}>
-                    {players.slice(3).map((p) => <li key={p.id}><span>{p.name}</span><span /><strong>{p.score}</strong></li>)}
+                    {players.slice(3).map((p) => <li key={p.id} className={rankClass(4)}><span>{p.name}</span><span /><strong>{p.score}</strong></li>)}
                   </ol>
                 )}
               </>

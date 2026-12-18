@@ -92,6 +92,16 @@ export class HostGame {
    * Un joueur arrive, ou revient après une coupure : il garde son score et son équipe.
    * En mode équipes, un nouveau venu rejoint l'équipe la moins nombreuse (il peut en changer en salle d'attente).
    */
+  /** Joueurs déjà dans la salle (réglages changés) : connus d'avance, ils réapparaissent dès que leur téléphone est vu. */
+  welcome(players: { id: string; name: string }[]) {
+    for (const { id, name } of players) {
+      if (this.players.has(id)) continue
+      const team = this.teamCount ? smallestTeam([...this.players.values()], this.teamCount) : null
+      this.players.set(id, { id, name, score: 0, online: false, team })
+    }
+    this.onChange()
+  }
+
   join(id: string, name: string) {
     const existing = this.players.get(id)
     const team = this.teamCount ? existing?.team ?? smallestTeam([...this.players.values()], this.teamCount) : null
@@ -364,10 +374,12 @@ export class HostGame {
     this.clearTimers()
     const round = this.round!
     this.phase = 'reveal'
+    // Classement de la manche : seulement ceux qui ont trouvé, du plus rapide au plus lent.
+    const foundOrder = [...this.results].filter(([, r]) => r.correct).sort(([, a], [, b]) => a.ms - b.ms).map(([id]) => id)
     this.reveal = {
       index: this.index + 1,
       answer: round.clip.answer,
-      results: Object.fromEntries([...this.results].map(([id, { ms: _ms, ...result }]) => [id, result])),
+      results: Object.fromEntries([...this.results].map(([id, { ms: _ms, ...result }]) => [id, { ...result, rank: foundOrder.indexOf(id) + 1 || undefined }])),
     }
     // Une manche sans bonne réponse casse la série.
     for (const id of this.players.keys()) this.streaks.set(id, this.results.get(id)?.correct ? this.results.get(id)!.streak ?? 1 : 0)
