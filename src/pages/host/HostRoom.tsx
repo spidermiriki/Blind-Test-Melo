@@ -290,7 +290,7 @@ export function HostRoom({ setup, resume, onExit }: { setup: GameSetup; resume?:
                 const result = snapshot.reveal!.results[p.id]
                 return (
                   <li key={p.id} className={result?.correct ? 'found' : ''} style={{ animationDelay: `${3.6 + i * 0.12}s` }}>
-                    <span className="mini-name">{p.name} <StreakFlame streak={streakOf(result)} /></span>
+                    <span className="mini-name"><span className="mini-name-text">{p.name}</span><StreakFlame streak={streakOf(result)} /></span>
                     <span>{result?.correct ? `+${result.points}` : ''}</span>
                     <strong>{p.score}</strong>
                   </li>
