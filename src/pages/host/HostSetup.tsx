@@ -18,6 +18,8 @@ export interface GameSetup {
 }
 
 const DEFAULT_ROUNDS = 10
+/** Tranches proposées d'un clic ; tout autre nombre se tape à la main. */
+const ROUND_CHOICES = [10, 50, 100, 150, 200]
 const TEAM_CHOICES = Array.from({ length: MAX_TEAMS - MIN_TEAMS + 1 }, (_, i) => MIN_TEAMS + i)
 
 interface Props {
@@ -34,6 +36,7 @@ export function HostSetup({ saved, room, onResume, onForget, onReady }: Props) {
   const [selected, setSelected] = useState<Set<Category>>(new Set())
   const [mode, setMode] = useState<Mode>('qcm')
   const [rounds, setRounds] = useState(DEFAULT_ROUNDS)
+  const [roundsText, setRoundsText] = useState(String(DEFAULT_ROUNDS)) // ce qui est tapé, même vide le temps de la saisie
   const [teams, setTeams] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -50,6 +53,18 @@ export function HostSetup({ saved, room, onResume, onForget, onReady }: Props) {
     [counts, selected],
   )
   const maxRounds = Math.min(available, MAX_ROUNDS)
+  const roundsShown = Math.max(1, Math.min(rounds, maxRounds))
+
+  function chooseRounds(n: number) {
+    setRounds(n)
+    setRoundsText(String(n))
+  }
+
+  function typeRounds(text: string) {
+    const digits = text.replace(/\D/g, '').slice(0, 3)
+    setRoundsText(digits)
+    if (digits) setRounds(Math.max(1, Math.min(Number(digits), MAX_ROUNDS)))
+  }
   const allSelected = playable.length > 0 && playable.every((c) => selected.has(c))
 
   function toggle(category: Category) {
@@ -64,7 +79,7 @@ export function HostSetup({ saved, room, onResume, onForget, onReady }: Props) {
     setError('')
     try {
       const clips = await listClips([...selected])
-      onReady({ clips, mode, rounds: Math.min(rounds, clips.length), teams })
+      onReady({ clips, mode, rounds: Math.max(1, Math.min(rounds, MAX_ROUNDS, clips.length)), teams })
     } catch (e) {
       setError((e as Error).message)
       setLoading(false)
@@ -171,10 +186,27 @@ export function HostSetup({ saved, room, onResume, onForget, onReady }: Props) {
         )}
 
         {maxRounds > 0 && (
-          <label className="field">
-            <span>Nombre de manches : <strong>{Math.min(rounds, maxRounds)}</strong></span>
-            <input type="range" min={1} max={maxRounds} value={Math.min(rounds, maxRounds)} onChange={(e) => setRounds(Number(e.target.value))} />
-          </label>
+          <div className="field">
+            <span>Nombre de manches : <strong>{roundsShown}</strong> <em>({available} extrait{available > 1 ? 's' : ''} disponible{available > 1 ? 's' : ''})</em></span>
+            <div className="row round-count">
+              {ROUND_CHOICES.map((n) => (
+                <button key={n} type="button" className={`btn btn-small ${roundsShown === n ? 'btn-gold' : 'btn-ghost'}`} onClick={() => chooseRounds(n)} disabled={n > maxRounds} aria-pressed={roundsShown === n}>{n}</button>
+              ))}
+              <input
+                className="input input-rounds"
+                inputMode="numeric"
+                aria-label="Nombre de manches"
+                value={roundsText}
+                onChange={(e) => typeRounds(e.target.value)}
+                onBlur={() => chooseRounds(roundsShown)}
+              />
+            </div>
+            {rounds > maxRounds && (
+              <p className="hint muted">
+                {maxRounds === MAX_ROUNDS ? `${MAX_ROUNDS} manches au plus.` : `Pas assez d’extraits dans ces catégories : la partie fera au plus ${maxRounds} manches (une même œuvre ne sort qu’une fois).`}
+              </p>
+            )}
+          </div>
         )}
 
         <button className="btn btn-gold btn-block" onClick={start} disabled={selected.size === 0 || loading}>

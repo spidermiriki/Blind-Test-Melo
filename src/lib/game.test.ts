@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { normalize } from './answers'
 import { OPTION_COUNT, pickOptions } from './distractors'
-import { buildRounds, ranking, scoreAnswer } from './game'
+import { MAX_ROUNDS, buildRounds, ranking, scoreAnswer } from './game'
 import { cleanName, generateRoomCode } from './room'
 import type { Category, Clip } from './types'
 
@@ -70,6 +70,13 @@ describe('partie', () => {
     expect(buildRounds(clips, 10, 'saisie')).toHaveLength(3)
     expect(buildRounds(clips, 3, 'qcm').every((r) => r.options?.length === OPTION_COUNT)).toBe(true)
     expect(buildRounds(clips, 3, 'saisie').every((r) => r.options === null)).toBe(true)
+  })
+
+  it('va jusqu’à 500 manches, pas au-delà', () => {
+    const many = Array.from({ length: 600 }, (_, i) => clip(`Oeuvre ${i}`))
+    expect(buildRounds(many, 500, 'saisie')).toHaveLength(500)
+    expect(buildRounds(many, 600, 'saisie')).toHaveLength(MAX_ROUNDS)
+    expect(MAX_ROUNDS).toBe(500)
   })
 
   it('pioche d’abord dans les extraits pas encore joués ce soir', () => {

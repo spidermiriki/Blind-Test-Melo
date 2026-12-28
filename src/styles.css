@@ -652,6 +652,10 @@ code { color: var(--gold); }
 
 input[type="range"] { width: 100%; accent-color: var(--gold); }
 
+.round-count { flex-wrap: wrap; gap: 8px; }
+.round-count .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.row > .input-rounds { flex: 0 0 5.5em; width: 5.5em; text-align: center; font-variant-numeric: tabular-nums; }
+
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
   padding: 6px 12px;
