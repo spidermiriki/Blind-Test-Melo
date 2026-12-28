@@ -85,7 +85,7 @@ export interface Snapshot {
   teamsOpen: boolean       // les joueurs peuvent changer d'équipe (entre deux parties)
 }
 
-export const MAX_ROUNDS = 30
+export const MAX_ROUNDS = 500
 
 /** Temps pour répondre : toujours le même, même si tout le monde a déjà répondu. */
 export const ANSWER_MS = 10000
