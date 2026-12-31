@@ -116,7 +116,7 @@ export function HostRoom({ setup, resume, room, onExit }: {
     channel
       .on('broadcast', { event: 'hello' }, ({ payload }: { payload: PlayerEvents['hello'] }) => {
         const name = cleanName(payload.name)
-        if (payload.id && name) game.join(payload.id, name)
+        if (payload.id && name && !game.join(payload.id, name)) send(channel, 'nameTaken', { playerId: payload.id })
       })
       .on('broadcast', { event: 'answer' }, ({ payload }: { payload: PlayerEvents['answer'] }) => {
         game.answer(payload.id, payload.index, String(payload.value).slice(0, 120))

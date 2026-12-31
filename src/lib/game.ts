@@ -1,6 +1,6 @@
 import { isAnswerCorrect, sameWork } from './answers'
 import { allAnswers } from './clipForm'
-import { pickOptions } from './distractors'
+import { optionPicker } from './distractors'
 import { pointsFor } from './scoring'
 import type { Category, Clip } from './types'
 
@@ -143,9 +143,10 @@ export function buildRounds(
     }
   }
 
+  const pickOptions = mode === 'qcm' ? optionPicker(clips) : null
   return picked.map((clip) => ({
     clip,
-    options: mode === 'qcm' ? pickOptions(clip, clips, random) : null,
+    options: pickOptions ? pickOptions(clip, random) : null,
   }))
 }
 

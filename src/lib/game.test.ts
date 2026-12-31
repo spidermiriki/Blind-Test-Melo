@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { normalize } from './answers'
 import { OPTION_COUNT, pickOptions } from './distractors'
 import { MAX_ROUNDS, buildRounds, ranking, scoreAnswer } from './game'
-import { cleanName, generateRoomCode } from './room'
+import { cleanName, generateRoomCode, sameName } from './room'
 import type { Category, Clip } from './types'
 
 let nextId = 0
@@ -77,6 +77,16 @@ describe('partie', () => {
     expect(buildRounds(many, 500, 'saisie')).toHaveLength(500)
     expect(buildRounds(many, 600, 'saisie')).toHaveLength(MAX_ROUNDS)
     expect(MAX_ROUNDS).toBe(500)
+  })
+
+  it('se lance vite même avec une grosse base et 500 manches en QCM', () => {
+    const categories: Category[] = ['anime', 'film', 'serie', 'dessin', 'jeu', 'disney', 'marvel', 'replique', 'emission', 'autre']
+    const big = Array.from({ length: 800 }, (_, i) => clip(`Oeuvre numero ${i % 700}`, categories[i % categories.length], [`alias ${i % 700}`]))
+    const started = performance.now()
+    const rounds = buildRounds(big, 500, 'qcm')
+    expect(performance.now() - started).toBeLessThan(2000)
+    expect(rounds).toHaveLength(500)
+    expect(rounds.every((r) => new Set(r.options).size === OPTION_COUNT && r.options!.includes(r.clip.answer))).toBe(true)
   })
 
   it('pioche d’abord dans les extraits pas encore joués ce soir', () => {
@@ -157,5 +167,7 @@ describe('salle', () => {
   it('nettoie les pseudos', () => {
     expect(cleanName('   Super   Joueur  ')).toBe('Super Joueur')
     expect(cleanName('x'.repeat(50))).toHaveLength(20)
+    expect(sameName('Mélo', ' melo ')).toBe(true)
+    expect(sameName('Melo', 'Melo2')).toBe(false)
   })
 })

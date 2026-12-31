@@ -7,7 +7,7 @@ import {
   ANSWER_MS, buildRounds, gameStats, revealMs, scoreAnswer, shuffleIntoTeams, smallestTeam, teamScores,
   type Mode, type Phase, type PlayedRound, type PlayerScore, type RevealInfo, type Round, type RoundResult, type Snapshot,
 } from './game'
-import { cleanName } from './room'
+import { cleanName, sameName } from './room'
 import { FINAL_MULTIPLIER, isFinalRound, streakBonus } from './scoring'
 import type { Clip } from './types'
 
@@ -102,11 +102,22 @@ export class HostGame {
     this.onChange()
   }
 
-  join(id: string, name: string) {
+  /**
+   * Refusé (faux) si un autre joueur de la salle porte déjà ce pseudo, même déconnecté :
+   * sa place lui reste réservée.
+   */
+  join(id: string, name: string): boolean {
+    if (this.nameTaken(id, name)) return false
     const existing = this.players.get(id)
     const team = this.teamCount ? existing?.team ?? smallestTeam([...this.players.values()], this.teamCount) : null
     this.players.set(id, { id, name, score: existing?.score ?? 0, online: true, team })
     this.onChange()
+    return true
+  }
+
+  /** Vrai si un autre joueur que `id` porte déjà ce pseudo. */
+  nameTaken(id: string, name: string): boolean {
+    return [...this.players.values()].some((p) => p.id !== id && sameName(p.name, name))
   }
 
   /** Vrai entre deux parties : on peut alors changer d'équipe (pas pendant une partie, même en pause). */

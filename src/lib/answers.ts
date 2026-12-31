@@ -42,8 +42,16 @@ export function allowedTypos(length: number): number {
 
 type Answers = { answer: string; accepted_answers: string[] }
 
-function answerKeys(clip: Answers): string[] {
-  return [clip.answer, ...clip.accepted_answers].map(normalize).filter(Boolean)
+// Réponses déjà normalisées de chaque extrait : sameWork est appelé très souvent (tirage des manches, QCM).
+const keysCache = new WeakMap<Answers, { answer: string; accepted: string[]; keys: string[] }>()
+
+/** Les réponses acceptées d'un extrait, normalisées (calculées une fois par extrait). */
+export function answerKeys(clip: Answers): string[] {
+  const cached = keysCache.get(clip)
+  if (cached && cached.answer === clip.answer && cached.accepted === clip.accepted_answers) return cached.keys
+  const keys = [clip.answer, ...clip.accepted_answers].map(normalize).filter(Boolean)
+  keysCache.set(clip, { answer: clip.answer, accepted: clip.accepted_answers, keys })
+  return keys
 }
 
 /**
@@ -51,8 +59,8 @@ function answerKeys(clip: Answers): string[] {
  * « Jojo partie 2 » et « Jojo partie 4 » acceptent tous les deux « jojo ».
  */
 export function sameWork(a: Answers, b: Answers): boolean {
-  const keys = new Set(answerKeys(a))
-  return answerKeys(b).some((key) => keys.has(key))
+  const keys = answerKeys(a)
+  return answerKeys(b).some((key) => keys.includes(key))
 }
 
 const withoutSpaces = (text: string) => text.replace(/ /g, '')

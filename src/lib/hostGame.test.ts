@@ -29,6 +29,25 @@ async function toQuestion() {
   await vi.advanceTimersByTimeAsync(COUNTDOWN_SECONDS * 1000)
 }
 
+describe('pseudos', () => {
+  it('refuse un pseudo déjà pris, aux majuscules, accents et espaces près', () => {
+    const { game } = setup('qcm')
+    expect(game.join('c', 'alice')).toBe(false)
+    expect(game.join('c', '  ALICE ')).toBe(false)
+    expect(game.join('c', 'Bób')).toBe(false)
+    expect(game.players.has('c')).toBe(false)
+    expect(game.join('c', 'Alicia')).toBe(true)
+  })
+
+  it('laisse un joueur revenir avec son propre pseudo, et garde celui d’un absent', () => {
+    const { game } = setup('qcm')
+    expect(game.join('a', 'Alice')).toBe(true)
+    game.setOnline(new Set(['b']))           // Alice est partie : son pseudo lui reste réservé
+    expect(game.join('c', 'Alice')).toBe(false)
+    expect(game.join('a', 'Alice')).toBe(true)
+  })
+})
+
 describe('déroulement d’une partie', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())

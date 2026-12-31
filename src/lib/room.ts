@@ -21,6 +21,12 @@ export function cleanName(name: string) {
   return name.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME_LENGTH)
 }
 
+/** Deux pseudos identiques aux majuscules, accents et espaces près (« Mélo » et « melo »). */
+export function sameName(a: string, b: string): boolean {
+  const key = (name: string) => cleanName(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  return key(a) === key(b)
+}
+
 /** Identifiant du joueur, gardé sur son téléphone pour retrouver sa place après une coupure. */
 export function playerIdentity(): string {
   const key = 'btm-player-id'
