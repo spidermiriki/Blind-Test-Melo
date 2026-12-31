@@ -1,4 +1,4 @@
-import { normalize, sameWork } from './answers'
+import { answerKeys, normalize, sameWork } from './answers'
 import type { Category, Clip } from './types'
 
 export const OPTION_COUNT = 4
@@ -72,37 +72,84 @@ function shuffle<T>(items: T[], random: () => number): T[] {
   return result
 }
 
-/** Un extrait au hasard par œuvre, les œuvres dans un ordre au hasard. */
-function oneByWork(clips: Clip[], random: () => number): Clip[] {
-  const kept: Clip[] = []
-  for (const clip of shuffle(clips, random)) {
-    if (!kept.some((k) => sameWork(k, clip))) kept.push(clip)
+/** Mélange paresseux : les éléments sortent un par un, sans tout mélanger si l'on s'arrête tôt. */
+function* shuffled<T>(items: T[], random: () => number): Generator<T> {
+  const result = [...items]
+  for (let i = result.length - 1; i >= 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[result[i], result[j]] = [result[j], result[i]]
+    yield result[i]
   }
-  // Mélangé une seconde fois : sinon une œuvre aux nombreux extraits tomberait souvent en tête.
-  return shuffle(kept, random)
 }
 
 /**
+ * Regroupe les extraits par œuvre (au moins une réponse acceptée en commun), en un seul passage :
+ * les trois openings de JoJo forment un seul groupe.
+ */
+export function groupByWork(clips: Clip[]): Clip[][] {
+  const groups: Clip[][] = []
+  const byKey = new Map<string, Clip[]>()
+  for (const clip of clips) {
+    const keys = answerKeys(clip)
+    let group = keys.map((key) => byKey.get(key)).find((g) => g !== undefined)
+    if (!group) {
+      group = []
+      groups.push(group)
+    }
+    group.push(clip)
+    for (const key of keys) if (!byKey.has(key)) byKey.set(key, group)
+  }
+  return groups
+}
+
+/**
+ * Prépare le tirage des propositions pour toute une partie : les extraits ne sont regroupés
+ * par œuvre qu'une fois par catégorie, et non à chaque manche (sinon la partie met des
+ * minutes à se lancer quand la base compte des centaines d'extraits).
+ *
  * Les 4 propositions d'un QCM, mélangées : la bonne réponse et 3 mauvaises, prises
  * d'abord dans la même catégorie des packs joués, puis dans les autres extraits,
  * puis dans la réserve de titres connus. Jamais deux propositions équivalentes.
  */
-export function pickOptions(clip: Clip, pool: Clip[], random: () => number = Math.random): string[] {
-  const chosen: { answer: string; accepted_answers: string[] }[] = [clip]
-  const asTitle = (title: string) => ({ answer: title, accepted_answers: [] })
-
-  // Une seule proposition par œuvre : pas deux JoJo parmi les 4 réponses. Et chaque œuvre a
-  // la même chance d'être proposée, qu'elle ait un extrait ou douze.
-  const candidates = [
-    ...oneByWork(pool.filter((c) => c.id !== clip.id && c.category === clip.category), random),
-    ...oneByWork(pool.filter((c) => c.id !== clip.id && c.category !== clip.category), random),
-    ...shuffle(FALLBACK_TITLES[clip.category], random).map(asTitle),
-    ...shuffle(FALLBACK_TITLES.autre, random).map(asTitle),
-  ]
-
-  for (const candidate of candidates) {
-    if (chosen.length === OPTION_COUNT) break
-    if (normalize(candidate.answer) && !chosen.some((c) => sameWork(c, candidate))) chosen.push(candidate)
+export function optionPicker(pool: Clip[]): (clip: Clip, random?: () => number) => string[] {
+  const sameCategory = new Map<Category, Clip[][]>()
+  const otherCategories = new Map<Category, Clip[][]>()
+  const works = (cache: Map<Category, Clip[][]>, category: Category, keep: (c: Clip) => boolean) => {
+    let groups = cache.get(category)
+    if (!groups) {
+      groups = groupByWork(pool.filter(keep))
+      cache.set(category, groups)
+    }
+    return groups
   }
-  return shuffle(chosen.map((c) => c.answer), random)
+
+  return (clip, random = Math.random) => {
+    const chosen: { answer: string; accepted_answers: string[] }[] = [clip]
+    const asTitle = (title: string) => ({ answer: title, accepted_answers: [] })
+    // Une seule proposition par œuvre : pas deux JoJo parmi les 4 réponses. Et chaque œuvre a
+    // la même chance d'être proposée, qu'elle ait un extrait ou douze.
+    function* oneByWork(groups: Clip[][]) {
+      for (const group of shuffled(groups, random)) {
+        const others = group.filter((c) => c.id !== clip.id)
+        if (others.length > 0) yield others[Math.floor(random() * others.length)]
+      }
+    }
+    function* candidates() {
+      yield* oneByWork(works(sameCategory, clip.category, (c) => c.category === clip.category))
+      yield* oneByWork(works(otherCategories, clip.category, (c) => c.category !== clip.category))
+      for (const title of shuffled(FALLBACK_TITLES[clip.category], random)) yield asTitle(title)
+      for (const title of shuffled(FALLBACK_TITLES.autre, random)) yield asTitle(title)
+    }
+
+    for (const candidate of candidates()) {
+      if (chosen.length === OPTION_COUNT) break
+      if (normalize(candidate.answer) && !chosen.some((c) => sameWork(c, candidate))) chosen.push(candidate)
+    }
+    return shuffle(chosen.map((c) => c.answer), random)
+  }
+}
+
+/** Les 4 propositions d'un seul QCM (voir optionPicker pour toute une partie). */
+export function pickOptions(clip: Clip, pool: Clip[], random: () => number = Math.random): string[] {
+  return optionPicker(pool)(clip, random)
 }

@@ -13,6 +13,8 @@ export const HOST_KEY = 'host'
 export interface HostEvents {
   snapshot: { snapshot: Snapshot; notice: string }
   feedback: Feedback
+  /** Pseudo refusé : un autre joueur de la salle le porte déjà. */
+  nameTaken: { playerId: string }
 }
 
 export interface PlayerEvents {

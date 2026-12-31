@@ -18,6 +18,7 @@ export function PlayerPage() {
   const code = (useParams().code ?? '').toUpperCase()
   const [name, setName] = useState(() => rememberName())
   const [joined, setJoined] = useState(false)
+  const [takenName, setTakenName] = useState('') // pseudo refusé par l'écran de la salle
 
   function join(event: FormEvent) {
     event.preventDefault()
@@ -25,10 +26,11 @@ export function PlayerPage() {
     if (!clean) return
     rememberName(clean)
     setName(clean)
+    setTakenName('')
     setJoined(true)
   }
 
-  if (joined) return <PlayerGame code={code} name={name} />
+  if (joined) return <PlayerGame code={code} name={name} onNameTaken={() => { setTakenName(name); setJoined(false) }} />
 
   return (
     <main className="stage stage-player">
@@ -38,6 +40,7 @@ export function PlayerPage() {
         <div className="room-code room-code-small">{code}</div>
         <h2>Ton pseudo</h2>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_NAME_LENGTH} placeholder="Ex. Melo" autoFocus aria-label="Pseudo" />
+        {takenName && <p className="notice">« {takenName} » est déjà pris dans cette salle : choisis un autre pseudo.</p>}
         <button className="btn btn-gold btn-block" type="submit" disabled={!cleanName(name)}><Icon name="join" /> Entrer dans la salle</button>
         <Link to="/" className="footer-link">Retour à l’accueil</Link>
       </form>
@@ -45,7 +48,7 @@ export function PlayerPage() {
   )
 }
 
-function PlayerGame({ code, name }: { code: string; name: string }) {
+function PlayerGame({ code, name, onNameTaken }: { code: string; name: string; onNameTaken: () => void }) {
   const id = useMemo(() => playerIdentity(), [])
   const channelRef = useRef<RealtimeChannel | null>(null)
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
@@ -83,6 +86,9 @@ function PlayerGame({ code, name }: { code: string; name: string }) {
         if (payload.snapshot.question) setDeadline(Date.now() + payload.snapshot.question.remainingMs)
         // L'écran de la salle ne nous connaît pas (il vient d'ouvrir, ou nous a perdus) : on se présente.
         if (!payload.snapshot.players.some((p) => p.id === id)) hello()
+      })
+      .on('broadcast', { event: 'nameTaken' }, ({ payload }: { payload: HostEvents['nameTaken'] }) => {
+        if (payload.playerId === id) onNameTaken()
       })
       .on('broadcast', { event: 'feedback' }, ({ payload }: { payload: HostEvents['feedback'] }) => {
         if (payload.playerId !== id) return
